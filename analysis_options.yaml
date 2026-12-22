@@ -1,0 +1,23 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - lib/**/*.g.dart
+    - build/**
+    - ios/**
+    - windows/**
+  language:
+    strict-casts: true
+    strict-inference: true
+  errors:
+    # Flutter 3.50 起 flutter/material 与 flutter/cupertino 被标记 deprecated，
+    # 官方替代包 material_ui / cupertino_ui 不在 E2.1 的依赖白名单内，故暂不迁移。
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    prefer_final_locals: true
+    always_declare_return_types: true
+    avoid_print: true

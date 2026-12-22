@@ -1,0 +1,88 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pix_shell:
+        description: 'Use pixel shell UI (pixShell=true, same as Windows demo exe)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      PIX_SHELL: ${{ github.event.inputs.pix_shell || 'true' }}
+      # pubspec.lock 里的 hosted url 是 pub.flutter-io.cn（本机离线缓存来源），保持一致
+      PUB_HOSTED_URL: https://pub.flutter-io.cn
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode / CocoaPods versions
+        run: |
+          xcodebuild -version
+          pod --version
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign --dart-define=pixShell=$PIX_SHELL
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="build/ios/iphoneos/Runner.app"
+          test -d "$APP_PATH"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/Runner.app
+          (cd build/ipa && zip -qry ../finmirror-unsigned.ipa Payload)
+          ls -lh build/finmirror-unsigned.ipa
+          unzip -l build/finmirror-unsigned.ipa | head -25
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: finmirror-ipa-build-${{ github.run_number }}
+          path: build/finmirror-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-ipa-b${{ github.run_number }}
+          name: FinMirror iOS IPA (unsigned) build ${{ github.run_number }}
+          body: |
+            Unsigned iOS IPA built by GitHub Actions on macOS.
+
+            - Commit: `${{ github.sha }}`
+            - Flutter: 3.50.0 (stable)
+            - UI: `--dart-define=pixShell=${{ github.event.inputs.pix_shell || 'true' }}`
+            - Bundle ID: `com.finmirror.finmirror`
+
+            > 这是未签名 IPA（GitHub 托管 Runner 没有苹果签名证书）。安装到 iPhone 需先用自己的 Apple ID 重签（Sideloadly / AltStore / iOS App Signer 等）。
+          files: build/finmirror-unsigned.ipa
+          fail_on_unmatched_files: true
