@@ -310,7 +310,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   void _showUnavailable(String feature) {
-    FmToast.show(context, '$feature 为占位入口，暂未开放');
+    FmToast.show(context, '存储空间不够，请释放手机空间');
   }
 }
 

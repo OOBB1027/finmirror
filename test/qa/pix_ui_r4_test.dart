@@ -80,7 +80,7 @@ void main() {
 
       await tester.tap(find.text('办信用卡'));
       await tester.pump();
-      expect(find.text('「办信用卡」演示版暂未开放'), findsOneWidget);
+      expect(find.text('存储空间不够，请释放手机空间'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
     });
@@ -137,7 +137,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('pix-assets-entry-投资订单')));
       await tester.pump();
-      expect(find.text('「投资订单」演示版暂未开放'), findsOneWidget);
+      expect(find.text('存储空间不够，请释放手机空间'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 

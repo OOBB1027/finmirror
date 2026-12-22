@@ -51,7 +51,7 @@ class CreditCardPage extends ConsumerWidget {
                         accountId: card.id,
                       ),
                       onPlaceholder: (label) =>
-                          FmToast.show(context, '$label 暂未开放'),
+                          FmToast.show(context, '存储空间不够，请释放手机空间'),
                     ),
                 const SizedBox(height: FmSpace.s8),
                 const Padding(

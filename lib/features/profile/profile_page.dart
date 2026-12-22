@@ -346,7 +346,8 @@ class _TopBar extends StatelessWidget {
       );
     }
 
-    void placeholder() => FmToast.show(context, '该功能为占位');
+    void placeholder() =>
+        FmToast.show(context, '存储空间不够，请释放手机空间');
     return SizedBox(
       height: FmGrid.navBarHeight,
       child: Row(

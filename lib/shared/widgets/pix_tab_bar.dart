@@ -101,6 +101,9 @@ class PixTabBar extends StatelessWidget {
 
   IconData _pillIcon(int index) => switch (index) {
     0 => Icons.home_rounded,
+    1 => Icons.savings_rounded,
+    2 => Icons.credit_card_rounded,
+    3 => Icons.request_quote_rounded,
     4 => Icons.person_rounded,
     _ => Icons.circle,
   };

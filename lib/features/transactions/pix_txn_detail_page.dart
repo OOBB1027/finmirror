@@ -327,7 +327,7 @@ class _PixTxnDetailPageState extends ConsumerState<PixTxnDetailPage> {
         // 话费自动充促销卡（自制几何占位，不临摹）
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => _toast('「话费自动充」演示版暂未开放'),
+          onTap: () => _toast('存储空间不够，请释放手机空间'),
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
             decoration: BoxDecoration(
