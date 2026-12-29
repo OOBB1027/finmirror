@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../core/categories.dart';
 import '../models/import_models.dart';
+import '../seed/demo_seed.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
@@ -28,10 +29,13 @@ part 'app_database.g.dart';
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(driftDatabase(name: 'finmirror'));
+  AppDatabase() : seedDemo = true, super(driftDatabase(name: 'finmirror'));
 
-  /// 测试用：传入内存执行器。
-  AppDatabase.forTesting(super.executor);
+  /// 测试用：传入内存执行器；默认不写内置演示数据（[seedDemo] 可显式开启）。
+  AppDatabase.forTesting(super.executor, {this.seedDemo = false});
+
+  /// 打开时若本地库为空，写入内置演示数据（参考 App mockData.ts，见 demo_seed.dart）。
+  final bool seedDemo;
 
   @override
   int get schemaVersion => 1;
@@ -45,6 +49,9 @@ class AppDatabase extends _$AppDatabase {
         beforeOpen: (details) async {
           // 完整性（data-model.md §9）
           await customStatement('PRAGMA foreign_keys = ON');
+          if (seedDemo) {
+            await seedDemoDataIfNeeded(this);
+          }
         },
       );
 

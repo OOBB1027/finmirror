@@ -13,7 +13,10 @@ import 'package:finmirror/data/models/import_models.dart';
 import 'package:finmirror/data/repository.dart';
 import 'package:finmirror/features/edit/edit_pin_service.dart';
 
-const realDb = r'D:/Users/Documents/finmirror.sqlite';
+// 2026-12-29：App 改为空库启动时写入内置演示数据（80 笔 mockData 流水），
+// 原 15 笔场景演示库（txn-scen-00..14 / acct-4468-demo）挪到此处保留，
+// 本评审测试的数据源改指向它；断言未改。
+const realDb = r'D:/Users/Documents/finmirror-demo-15rows-20261229.sqlite';
 
 void main() {
   const acct = 'acct-4468-demo';
