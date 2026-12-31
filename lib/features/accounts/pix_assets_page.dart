@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../data/services/balance_service.dart' show AssetSummary;
 import '../../shared/widgets/demo_toast.dart';
 import '../../theme/pix_tokens.dart';
+import 'pix_overview_page.dart' show PixFmtPlain;
 
 /// 总资产页 —— 像素级对齐 06 截图。
 /// 顶部资产卡（贴图背景）+ 四入口 + 资产升级 tab 卡 + 类别持有列表（原生）。
@@ -14,6 +15,7 @@ class PixAssetsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(assetSummaryProvider).value;
+    final totalMinor = summary?.totalAssetsMinor ?? 0;
     return Scaffold(
       backgroundColor: PixColors.pageBg,
       body: Stack(
@@ -28,6 +30,10 @@ class PixAssetsPage extends ConsumerWidget {
               alignment: Alignment.topCenter,
             ),
           ),
+          // 贴图里「我的资产」大数字和「可用余额」数字已擦掉（2027-01-01），
+          // 这里按贴图 1080×628 的坐标叠动态金额：贴图放 Stack 顶（top:0），
+          // 所以数字也放在这一层，跟贴图同一坐标系，不随 SafeArea 偏移。
+          _heroAmounts(totalMinor),
           SafeArea(
             bottom: false,
             child: SingleChildScrollView(
@@ -44,6 +50,66 @@ class PixAssetsPage extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 贴图上叠的动态金额（与 assets_hero.png 的 1080×628 坐标对齐）：
+  /// - 大数字：原「375.22」位置 x 63..264、y 310..355（下方「可用余额」标签不动）；
+  /// - 可用余额数字：原「375.22」位置 x 220..334、y 395..421。
+  Widget _heroAmounts(int totalMinor) {
+    final text = PixFmtPlain.thousandsNum(totalMinor);
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final s = c.maxWidth / 1080;
+            return Stack(
+              children: [
+                Positioned(
+                  left: 62 * s,
+                  top: 300 * s,
+                  width: 560 * s,
+                  height: 70 * s,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      text,
+                      key: const Key('pix-assets-hero-amount'),
+                      style: TextStyle(
+                        fontSize: 62 * s,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                        color: const Color(0xFF000000),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 219 * s,
+                  top: 387 * s,
+                  width: 420 * s,
+                  height: 40 * s,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      text,
+                      key: const Key('pix-assets-hero-available'),
+                      style: TextStyle(
+                        fontSize: 34 * s,
+                        fontWeight: FontWeight.w500,
+                        height: 1.15,
+                        color: const Color(0xFF837F80),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -281,7 +347,7 @@ class PixAssetsPage extends ConsumerWidget {
 
   // ── 类别持有列表 ───────────────────────────────────────
   Widget _categoryList(BuildContext context, AssetSummary? summary) {
-    final total = ((summary?.totalAssetsMinor ?? 0) / 100.0).toStringAsFixed(2);
+    final total = PixFmtPlain.thousandsNum(summary?.totalAssetsMinor ?? 0);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: PixGrid.cardMarginH),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),

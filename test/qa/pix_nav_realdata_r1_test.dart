@@ -1,7 +1,7 @@
 // 2026-12-31 李赛反馈回归（R1）：
 // 1) 首页→我的→系统返回，不再露出旧版三 Tab 首页（栈里只有 PixAppShell 一条）；
 // 2) 转账记录只有「转给-户名-银行」，没有「转给家人」；
-// 3) 账本明细用 v2 真实数据：工资/转账/居家消费，无余额、无聚餐/电影/游戏；
+// 3) 账本明细用 v3 真实数据（2027-01-01 换 CSV 口径）：工资/报销/转账/居家消费，无余额、无聚餐/电影/游戏；
 // 4) 交易详情、转账详情字段完整（对方户名/账户/银行/流水号/银联指令号），不显示余额。
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -69,7 +69,7 @@ void main() {
           name: '平安储蓄卡',
           type: 'debit',
           numberMasked: const Value('**** 4468'),
-          balanceMinor: const Value(556629),
+          balanceMinor: const Value(102078),
           createdAt: 0,
           updatedAt: 0,
         ),
@@ -111,17 +111,17 @@ void main() {
     });
   });
 
-  group('v2 真实数据显示', () {
-    testWidgets('账本明细：转给-张园园-交通银行 / 工资 / 无余额 / 无旧场景', (tester) async {
+  group('v3 真实数据显示', () {
+    testWidgets('账本明细：转给-张园园-交通银行 / 工资 / 报销 / 无余额 / 无旧场景', (tester) async {
       _phone(tester);
       final db = _seeded();
       addTearDown(db.close);
       await _pumpPage(tester, const PixLedgerPage(), db);
 
-      // 最新一笔：12-11 17:56:41 转给张园园 1,000；标题与副标题对齐截图口径。
+      // 最新是 12-15 15:00 报销；同屏还有 12-12 工资、12-11 17:56 转给张园园。
+      expect(find.text('报销'), findsWidgets);
       expect(find.text('转给-张园园-交通银行'), findsWidgets);
       expect(find.text('转给他人(储蓄卡4468)'), findsWidgets);
-      // 同屏还有 12-11 17:24 工资 16,562.50。
       expect(find.text('工资'), findsWidgets);
       expect(find.text('工资(储蓄卡4468)'), findsWidgets);
       // 李赛定：行内不显示余额；旧场景统统不出现。
@@ -137,10 +137,13 @@ void main() {
       addTearDown(db.close);
       await _pumpPage(tester, const PixLedgerPage(), db);
 
-      // 12-07 的牛肉面/商场消费在首屏下方：滚到出现为止。
+      // 12-07 的牛肉面/商场消费在首屏下方：滚到牛肉面和退款行都出现为止
+      //（v3 加了居家消费，行数多了，两条同分钟行可能分处视口上下）。
       final list = find.byType(ListView).first;
       for (var i = 0;
-          i < 20 && find.textContaining('兰州牛肉拉面').evaluate().isEmpty;
+          i < 20 &&
+              (find.textContaining('兰州牛肉拉面').evaluate().isEmpty ||
+                  find.textContaining('退款-').evaluate().isEmpty);
           i++) {
         await tester.drag(list, const Offset(0, -300));
         await tester.pump();

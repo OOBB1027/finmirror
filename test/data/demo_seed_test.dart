@@ -1,5 +1,7 @@
-// 内置演示数据 v2（李赛给的平安银行真实流水 + 居家消费）种子测试。
-// 2026-12-31：换掉 v1 的 80 笔参考 App mockData。
+// 内置演示数据 v3（2027-01-01）：按李赛给的平安银行流水 CSV 重排。
+// - 工资 24 笔全在每月 12 号、金额按 CSV；报销 4 笔按 CSV；
+// - 转账 50 笔只转给张园园（2026 按 CSV 14 笔、2025 按 CSV 12 笔、2024/2023 各补 12 笔）；
+// - 余额 1,020.78；演示库预置编辑口令用 EditPinService 校验。
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,11 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:finmirror/data/db/app_database.dart';
 import 'package:finmirror/data/repository.dart';
 import 'package:finmirror/data/seed/demo_seed.dart';
+import 'package:finmirror/features/edit/edit_pin_service.dart';
 
 int _sum(Iterable<Txn> ts) => ts.fold(0, (a, t) => a + t.amountMinor);
 
+int _year(Txn t) => DateTime.fromMillisecondsSinceEpoch(t.occurredAt).year;
+
+int _day(Txn t) => DateTime.fromMillisecondsSinceEpoch(t.occurredAt).day;
+
 void main() {
-  group('内置演示数据种子 v2', () {
+  group('内置演示数据种子 v3', () {
     late AppDatabase db;
 
     setUp(() {
@@ -20,7 +27,8 @@ void main() {
 
     tearDown(() => db.close());
 
-    test('空库首次打开：余额 5,566.29，工资 21 + 转账 15 + 真实消费 11 + 居家消费', () async {
+    test('空库首次打开：余额 1,020.78，工资 24 + 报销 4 + 转账 50 + 真实消费 11 + 居家消费 134',
+        () async {
       final accounts = await db.accountDao.listAll();
       expect(accounts.length, 1);
       final acct = accounts.single;
@@ -28,46 +36,135 @@ void main() {
       expect(acct.name, '平安储蓄卡');
       expect(acct.type, 'debit');
       expect(acct.currency, 'CNY');
-      // 16,566.29 − 11,000（12-11 17:56 两笔转出）= 5,566.29
-      expect(acct.balanceMinor, 556629);
-      expect(demoAccountBalanceMinor, 556629);
+      // 李赛 2027-01-01：我的资产改成 1020.78。
+      expect(acct.balanceMinor, 102078);
+      expect(demoAccountBalanceMinor, 102078);
 
       final txns = await db.txnDao.allActive();
+      expect(txns.length, 223);
       expect(txns.length, demoTransactions.length);
       expect(txns.length, lessThan(300), reason: '账本一次取 300 条，种子总量要小于它');
       expect(txns.every((t) => t.id.startsWith('demo-')), isTrue);
 
-      // ── 工资 21 笔：分类 salary、方向 income、合计 406,737.53 ──
+      // ── 工资 24 笔（2025-01 ~ 2026-12）：每月 12 号，合计 403,930.00 ──
       final salary = txns.where((t) => t.categoryId == 'salary').toList();
-      expect(salary.length, 21);
+      expect(salary.length, 24);
       expect(salary.every((t) => t.direction == 'income'), isTrue);
-      expect(_sum(salary), 40673753);
+      expect(_sum(salary), 40393000);
       expect(salary.every((t) => t.counterparty == '智新控制系统有限公司'), isTrue);
       expect(salary.every((t) => t.counterpartyAcct == '1500 **** **** 4307'), isTrue);
       expect(salary.every((t) => t.counterpartyBank == '平安银行'), isTrue);
-      // 2026 年 276,111.50；2025 年 130,626.03
-      final salary2026 = salary.where((t) {
-        final y = DateTime.fromMillisecondsSinceEpoch(t.occurredAt).year;
-        return y == 2026;
-      }).toList();
-      expect(_sum(salary2026), 27611150);
-      expect(_sum(salary) - _sum(salary2026), 13062603);
+      expect(salary.every((t) => _day(t) == 12), isTrue, reason: '工资每月 12 号到账');
+      // 每年每月各一笔
+      final salaryMonths = salary
+          .map((t) {
+            final d = DateTime.fromMillisecondsSinceEpoch(t.occurredAt);
+            return '${d.year}-${d.month}';
+          })
+          .toSet();
+      expect(salaryMonths.length, 24);
+      expect(_sum(salary.where((t) => _year(t) == 2025)), 20169000);
+      expect(_sum(salary.where((t) => _year(t) == 2026)), 20224000);
+      // 时间：CSV 没时间 → 统一 20:00（11-12 保留截图真时间 20:34:20）。
+      final nonRealSalary = salary.where(
+        (t) => t.occurredAt != demoOccurredAtMs('2026-11-12 20:34:20'),
+      );
+      expect(
+        nonRealSalary.every((t) {
+          final d = DateTime.fromMillisecondsSinceEpoch(t.occurredAt);
+          return d.hour == 20 && d.minute == 0 && d.second == 0;
+        }),
+        isTrue,
+      );
 
-      // ── 转账 15 笔：张园园 14 + 李赛 1，合计 176,614.00 ──
+      // ── 报销 4 笔（CSV 收入行）：分类「报销」、方向 income、合计 13,285.49 ──
+      final reimburse =
+          txns.where((t) => t.categoryId == demoCatReimburse).toList();
+      expect(reimburse.length, 4);
+      expect(reimburse.every((t) => t.direction == 'income'), isTrue);
+      expect(_sum(reimburse), 1328549);
+      expect(
+        reimburse.map((t) => t.amountMinor).toSet(),
+        {399000, 127752, 529259, 272538},
+      );
+      expect(reimburse.every((t) => _day(t) == 15), isTrue);
+      expect(reimburse.every((t) => t.counterparty == '智新控制系统有限公司'), isTrue);
+
+      // ── 收入筛选口径 = CSV：工资 + 报销 = 417,215.49 ──
+      final incomeRows = txns.where((t) => t.direction == 'income').toList();
+      expect(incomeRows.length, 28);
+      expect(_sum(incomeRows), 41721549);
+
+      // ── 转账 50 笔：全部只转给张园园，合计 740,564.00 ──
       final transfers = txns.where((t) => t.direction == 'transfer').toList();
-      expect(transfers.length, 15);
-      expect(_sum(transfers), -17661400);
-      final zhang = transfers.where((t) => t.counterparty == '张园园').toList();
-      final li = transfers.where((t) => t.counterparty == '李赛').toList();
-      expect(zhang.length, 14);
-      expect(li.length, 1);
-      expect(_sum(zhang), -17561400);
-      expect(_sum(li), -100000);
-      expect(zhang.every((t) => t.counterpartyBank == '交通银行'), isTrue);
-      expect(zhang.every((t) => t.counterpartyAcct == '6222620610030430920'), isTrue);
-      expect(li.single.counterpartyBank, '中国建设银行');
-      expect(li.single.counterpartyAcct, isNotEmpty);
+      expect(transfers.length, 50);
+      expect(_sum(transfers), -74056400);
+      expect(transfers.every((t) => t.counterparty == '张园园'), isTrue);
+      expect(transfers.every((t) => t.counterpartyBank == '交通银行'), isTrue);
+      expect(transfers.every((t) => t.counterpartyAcct == '6222620610030430920'),
+          isTrue);
       expect(transfers.every((t) => t.categoryId == demoCatTransfer), isTrue);
+      expect(transfers.every((t) => t.amountMinor < 0), isTrue);
+      // 李赛本人的那笔转账已按 2027-01-01 要求删掉，全库没有「李赛」对方。
+      expect(txns.any((t) => (t.counterparty ?? '').contains('李赛')), isFalse);
+
+      // 年份笔数：2026 按 CSV 14 笔；2025 按 CSV 12 笔；2024/2023 各补 12 笔
+      expect(transfers.where((t) => _year(t) == 2026).length, 14);
+      expect(transfers.where((t) => _year(t) == 2025).length, 12);
+      expect(transfers.where((t) => _year(t) == 2024).length, 12);
+      expect(transfers.where((t) => _year(t) == 2023).length, 12);
+      expect(_sum(transfers.where((t) => _year(t) == 2026)), -17561400);
+      expect(_sum(transfers.where((t) => _year(t) == 2025)), -18695000);
+      expect(_sum(transfers.where((t) => _year(t) == 2024)), -18900000);
+      expect(_sum(transfers.where((t) => _year(t) == 2023)), -18900000);
+      // 2026-01 CSV 与截图都没有转账 → 不编
+      expect(
+        transfers.where((t) {
+          final d = DateTime.fromMillisecondsSinceEpoch(t.occurredAt);
+          return d.year == 2026 && d.month == 1;
+        }),
+        isEmpty,
+      );
+      // 2023/2024/2025 全部每月 12 号，每月一笔
+      for (final y in [2023, 2024, 2025]) {
+        final ys = transfers.where((t) => _year(t) == y).toList();
+        expect(ys.every((t) => _day(t) == 12), isTrue, reason: '$y 年都 12 号');
+        expect(
+          ys.map((t) => DateTime.fromMillisecondsSinceEpoch(t.occurredAt).month)
+              .toSet()
+              .length,
+          12,
+          reason: '$y 年每月一笔',
+        );
+      }
+      // 2024/2023：每月 12 号 16000、偶尔 15000
+      for (final y in [2024, 2023]) {
+        final ys = transfers.where((t) => _year(t) == y).toList();
+        expect(
+          ys.every((t) => t.amountMinor == -1600000 || t.amountMinor == -1500000),
+          isTrue,
+          reason: '$y 年只有 16000/15000',
+        );
+        expect(ys.where((t) => t.amountMinor == -1500000).length, 3);
+      }
+      // 2026 按 CSV 逐笔（金额 / 日期 / 时间）
+      Txn at(String time) => txns.singleWhere(
+            (t) => t.occurredAt == demoOccurredAtMs(time),
+          );
+      expect(at('2026-02-22 12:31').amountMinor, -1600000);
+      expect(at('2026-03-16 12:11').amountMinor, -3030000);
+      expect(at('2026-04-13 19:55').amountMinor, -1600000);
+      expect(at('2026-05-15 11:48').amountMinor, -1600000);
+      expect(at('2026-06-15 16:29').amountMinor, -1600000);
+      expect(at('2026-07-15 22:08').amountMinor, -1700000);
+      expect(at('2026-08-13 20:07').amountMinor, -1600000);
+      expect(at('2026-08-13 20:08').amountMinor, -100000);
+      expect(at('2026-09-14 17:18').amountMinor, -1000000);
+      expect(at('2026-09-22 21:29').amountMinor, -531400);
+      expect(at('2026-10-13 12:14').amountMinor, -1000000);
+      expect(at('2026-11-13 21:47').amountMinor, -1100000);
+      expect(at('2026-12-11 17:56:12').amountMinor, -1000000);
+      expect(at('2026-12-11 17:56:41').amountMinor, -100000);
 
       // ── 真实消费 11 笔（含 1 笔退款 +12.46）──
       final refunds = txns.where((t) => t.direction == 'refund').toList();
@@ -111,7 +208,7 @@ void main() {
             t.direction == 'expense' &&
             !realSeedIds.contains(t.occurredAt),
       ).toList();
-      expect(household.length, greaterThan(100));
+      expect(household.length, 134);
       expect(
         household.every((t) => householdCats.contains(t.categoryId)),
         isTrue,
@@ -150,11 +247,11 @@ void main() {
         }
       }
 
-      // 截图真值原样保留
+      // 截图真值原样保留（金额按 CSV 改）
       final salaryNov = txns.singleWhere(
         (t) => t.occurredAt == demoOccurredAtMs('2026-11-12 20:34:20'),
       );
-      expect(salaryNov.amountMinor, 1605050);
+      expect(salaryNov.amountMinor, 1616000);
       expect(salaryNov.serialNo, '8720802611126608776434');
       final transferNov = txns.singleWhere(
         (t) => t.occurredAt == demoOccurredAtMs('2026-11-13 21:47'),
@@ -164,27 +261,32 @@ void main() {
       expect(transferNov.unionpayNo, '601847515026882943766');
       expect(transferNov.counterpartyAcct, '6222620610030430920');
 
-      // 时间范围：最早落在 2025-06（首笔工资 2025-06-12 17:50）；最新 2026-12-11 17:56 转出 1,000
+      // 时间范围：最早 2023-01-12（补的转账）；最新 2026-12-15 15:00（报销）
       txns.sort((a, b) {
         final c = a.occurredAt.compareTo(b.occurredAt);
         return c != 0 ? c : a.id.compareTo(b.id);
       });
-      expect(txns.first.occurredAt,
-          greaterThanOrEqualTo(demoOccurredAtMs('2025-06-01 00:00')));
-      final salaryTimes = salary.map((t) => t.occurredAt).toList()..sort();
-      expect(salaryTimes.first, demoOccurredAtMs('2025-06-12 17:50'));
-      expect(txns.last.occurredAt, demoOccurredAtMs('2026-12-11 17:56:41'));
-      expect(txns.last.amountMinor, -100000);
-      expect(txns.last.counterparty, '张园园');
+      expect(txns.first.occurredAt, demoOccurredAtMs('2023-01-12 19:07'));
+      expect(txns.first.counterparty, '张园园');
+      expect(txns.last.occurredAt, demoOccurredAtMs('2026-12-15 15:00'));
+      expect(txns.last.amountMinor, 272538);
+      expect(txns.last.categoryId, demoCatReimburse);
+      final latestTransfer = transfers.reduce(
+        (a, b) => a.occurredAt >= b.occurredAt ? a : b,
+      );
+      expect(latestTransfer.occurredAt, demoOccurredAtMs('2026-12-11 17:56:41'));
+      expect(latestTransfer.amountMinor, -100000);
 
       // 指纹唯一
       expect(txns.map((t) => t.fingerprint).toSet().length, txns.length);
 
-      // 分类：13 个系统分类 + 12 个演示分类；流水引用的分类都存在
+      // 分类：13 个系统分类 + 13 个演示分类；流水引用的分类都存在
       final cats = await db.categoryDao.listAll();
       final catById = {for (final c in cats) c.id: c};
       expect(cats.where((c) => c.isSystem == 1).length, 13);
       expect(cats.where((c) => c.isSystem == 0).length, demoCategories.length);
+      expect(demoCategories.length, 13);
+      expect(catById[demoCatReimburse]?.kind, 'income');
       for (final t in txns) {
         expect(catById.containsKey(t.categoryId), isTrue, reason: t.id);
       }
@@ -194,7 +296,27 @@ void main() {
 
       // 种子标记已写入
       expect(await db.settingsDao.get(demoSeedSettingKey), demoSeedVersion);
-      expect(demoSeedVersion, '2');
+      expect(demoSeedVersion, '3');
+
+      // 演示库预置编辑口令：只存盐 + 哈希，EditPinService 校验通过
+      final svc = EditPinService(FmRepository(db));
+      expect(await svc.hasPin(), isTrue);
+      final settings = await db.settingsDao.all();
+      expect(settings[EditPinKeys.salt], isNotEmpty);
+      expect(settings[EditPinKeys.hash], isNotNull);
+      expect(settings[EditPinKeys.hash]!.length, 64, reason: '只存 sha256 哈希');
+      expect(settings[EditPinKeys.hash], isNot('1027'));
+      expect(await svc.verify('1027'), isTrue);
+      // 错口令：失败 +1，不锁定（未到 5 次）
+      expect(await svc.verify('0000'), isFalse);
+      final afterBad = await db.settingsDao.all();
+      expect(afterBad[EditPinKeys.failCount], '1');
+      expect(afterBad[EditPinKeys.lockUntil], '0');
+      // 正确口令：清失败计数与锁定
+      expect(await svc.verify('1027'), isTrue);
+      final afterOk = await db.settingsDao.all();
+      expect(afterOk[EditPinKeys.failCount], '0');
+      expect(afterOk[EditPinKeys.lockUntil], '0');
     });
 
     test('重复调用不重复写入（幂等）', () async {
@@ -205,19 +327,32 @@ void main() {
       expect((await db.accountDao.listAll()).length, 1);
     });
 
-    test('仓储层可见：默认筛选取到全部演示流水，总资产 = 5,566.29', () async {
+    test('仓储层可见：默认筛选取到全部演示流水，总资产 = 1,020.78', () async {
       final repo = FmRepository(db);
       final rows = await repo.transactions(const TxnFilter(limit: 300));
-      expect(rows.length, demoTransactions.length);
-      // 最新一笔：2026-12-11 17:56:41 转给张园园 1,000
-      expect(rows.first.counterparty, '张园园');
-      expect(rows.first.amountMinor, -100000);
+      expect(rows.length, 223);
+      // 最新一笔：2026-12-15 15:00 报销 2,725.38
+      expect(rows.first.amountMinor, 272538);
+      expect(rows.first.direction, 'income');
       final summary = await repo.assetSummary();
-      expect(summary.totalAssetsMinor, 556629);
+      expect(summary.totalAssetsMinor, 102078);
+      // 转账筛选：50 笔全是张园园
+      final transfers =
+          await repo.transactions(const TxnFilter(direction: 'transfer', limit: 300));
+      expect(transfers.length, 50);
+      expect(transfers.every((t) => t.counterparty == '张园园'), isTrue);
+      // 账本「收入」筛选合计 = CSV 收入 417,215.49
+      final income =
+          await repo.transactions(const TxnFilter(direction: 'income', limit: 300));
+      expect(_sum(income), 41721549);
+      // 账本「还款」筛选 = 无
+      final repay =
+          await repo.transactions(const TxnFilter(direction: 'repay', limit: 300));
+      expect(repay, isEmpty);
     });
   });
 
-  test('v1 演示库（只含 demo- 流水 + 演示账户）升级时换成 v2 数据', () async {
+  test('v2 演示库（181 笔 demo- 流水 + 演示账户）升级时换成 v3 数据', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     const now = 1780000000000;
@@ -226,7 +361,7 @@ void main() {
         id: demoAccountId,
         name: '平安储蓄卡',
         type: 'debit',
-        balanceMinor: const Value(78635),
+        balanceMinor: const Value(556629),
         createdAt: now,
         updatedAt: now,
       ),
@@ -242,27 +377,29 @@ void main() {
           counterparty: const Value('午餐外卖'),
           note: const Value('餐饮'),
           source: 'import',
-          fingerprint: 'fp-v1-$i',
+          fingerprint: 'fp-v2-$i',
           createdAt: now,
           updatedAt: now,
         ),
       );
     }
-    await db.settingsDao.set(demoSeedSettingKey, '1', now);
+    await db.settingsDao.set(demoSeedSettingKey, '2', now);
 
     await seedDemoDataIfNeeded(db);
 
     final txns = await db.txnDao.allActive();
-    expect(txns.length, demoTransactions.length);
+    expect(txns.length, 223);
     expect(txns.any((t) => t.id.startsWith('demo-t')), isFalse,
-        reason: '旧 80 笔的 demo-tXXXX 编号应全部清掉');
+        reason: '旧演示的 demo-tXXXX 编号应全部清掉');
     expect(txns.any((t) => t.counterparty == '午餐外卖'), isFalse);
     final acct = (await db.accountDao.listAll()).single;
-    expect(acct.balanceMinor, 556629);
-    expect(await db.settingsDao.get(demoSeedSettingKey), '2');
+    expect(acct.balanceMinor, 102078);
+    expect(await db.settingsDao.get(demoSeedSettingKey), '3');
+    // 旧库没有编辑口令 → 升级后预置
+    expect(await EditPinService(FmRepository(db)).verify('1027'), isTrue);
   });
 
-  test('有用户自己流水的库：v1 演示行也不动，只记标记', () async {
+  test('有用户自己流水的库：旧演示行也不动，只记标记，不写编辑口令', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     const now = 1780000000000;
@@ -296,6 +433,9 @@ void main() {
     expect(txns.length, 1);
     expect(txns.single.id, 'user-1');
     expect(await db.settingsDao.get(demoSeedSettingKey), demoSeedVersion);
+    final settings = await db.settingsDao.all();
+    expect(settings[EditPinKeys.hash], isNull,
+        reason: '用户自己的库不动：不替他设口令');
   });
 
   test('演示账户 + 一条用户流水混在一起 → 不重置', () async {

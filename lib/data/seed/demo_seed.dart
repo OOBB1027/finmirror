@@ -1,37 +1,61 @@
-/// 内置演示数据（v2，2026-12-31）：换成李赛给的平安银行真实流水 + 居家消费。
+/// 内置演示数据（v3，2027-01-01）：按李赛给的平安银行流水 CSV 重排。
 ///
-/// - 工资 21 笔（2025-06 ~ 2026-12，合计 406,737.53）：来自 `07-平安银行流水金额` 截图；
-/// - 转账 15 笔（张园园 14 笔 + 李赛 1 笔，合计 176,614.00）：来自转账记录截图；
+/// - 工资 24 笔（2025-01 ~ 2026-12，每月 12 号，合计 403,930.00）：金额按
+///   `平安银行流水_2025-2026.csv`；CSV 没时间 → 统一 20:00（11-12 保留截图真
+///   时间 20:34:20 与真流水号）；李赛 2027-01-01 定「工资每月 12 号到账，
+///   不要有其它日期，金额不要按截图来，按照 CSV 来」；
+/// - 报销 4 笔（2026-05/06/11/12 的 15 号，合计 13,285.49）：CSV 里的报销收入，
+///   分类「报销」（演示自定义分类 demo_cat_reimburse）；
+/// - 转账 50 笔，全部只转给张园园（2026 按 CSV 14 笔、2025 按 CSV 12 笔、
+///   2024/2023 各补 12 笔，每月 12 号 16000、偶尔 15000）——李赛 2027-01-01 定
+///   「只能有给张园园转账的记录，其他人的一律不要出现」「25 年、24 年、23 年的
+///   转账记录也要有」；2026-01 CSV 与截图都没有转账 → 不编；
 /// - 真实消费 11 笔（含 1 笔退款，来自 `00-场景01` 明细截图）；
-/// - 居家消费（另编，餐饮美食/网络购物/亲子/商超便利/健康/日常生活/充值缴费/
-///   文教娱乐/出行/服饰美容）：李赛 2026-12-31 定「真实的消费可以进明细，还要
-///   编造这类明细，不能出现电影、游戏」——不含娱乐/电影/游戏任何消费；
-/// - 账户「平安储蓄卡」余额 5,566.29 = 16,566.29（12-11 17:24 工资后截图余额）
-///   − 11,000（17:56 两笔转账）——李赛 2026-12-31 定「肯定要减去转账」；
-/// - 不再写逐笔余额（txn 表 balanceAfterMinor 全为空）：李赛定「都不显示余额，
-///   也不要有余额这个字段」——库列保留给导入/编辑逻辑用，演示数据不填；
-/// - 截图没有的流水号 / 银联指令号 / 对方卡号按固定规则编（同一结构位数）：
+/// - 居家消费（另编，10 个日常分类）：李赛 2026-12-31 定「真实的消费可以进明细，
+///   还要编造这类明细，不能出现电影、游戏」——不含娱乐/电影/游戏任何消费；
+/// - 账户「平安储蓄卡」余额 1,020.78（102078 分）——李赛 2027-01-01 定
+///   「我的资产改成 1020.78，财富卡片以及其它地方都要统一」；
+/// - 不再写逐笔余额（txn 表 balanceAfterMinor 全为空）：李赛 2026-12-31 定
+///   「都不显示余额，也不要有余额这个字段」——库列保留给导入/编辑逻辑用；
+/// - 截图/CSV 没有的流水号 / 银联指令号 / 对方卡号按固定规则编（同一结构位数）：
 ///   李赛 2026-12-31 定「编吧」；有截图真值的原样保留；
-/// - 版本 2：旧的 v1 演示库（只有演示账户 + demo- 开头流水）启动时自动清掉换新；
-///   只要有一条不是 demo- 开头的流水（用户自己记的账），就什么都不动。
+/// - 演示库写入时预置编辑口令（只存盐 + 哈希，不存明文；李赛 2027-01-01 定
+///   「编辑的口令改为1027」）；用户自己的库不动；
+/// - 版本 3：旧的 v1/v2 演示库（只有演示账户 + demo- 开头流水）启动时自动清掉
+///   换新；只要有一条不是 demo- 开头的流水（用户自己记的账），就什么都不动。
 library;
 
 import 'package:drift/drift.dart';
 
 import '../../core/fingerprint.dart';
+import '../../core/sha256.dart';
 import '../db/app_database.dart';
 
 /// 种子版本标记（写入 app_settings）。版本号变化才会重新考虑补种 / 换数据。
 const String demoSeedSettingKey = 'demo_seed_version';
-const String demoSeedVersion = '2';
+const String demoSeedVersion = '3';
 
 const String demoAccountId = 'acct-demo-pingan';
 const String demoAccountName = '平安储蓄卡';
 const String demoAccountNumberMasked = '**** 4468';
 const String demoAccountInstitution = '平安银行';
 
-/// 账户余额（分）：5,566.29 = 16,566.29 − 11,000（12-11 17:56 两笔转出）。
-const int demoAccountBalanceMinor = 556629;
+/// 账户余额（分）：1,020.78。李赛 2027-01-01 定「我的资产改成 1020.78」。
+const int demoAccountBalanceMinor = 102078;
+
+/// 演示库预置的编辑口令（只存盐 + 哈希，与 EditPinKeys 同名键）。
+/// 与 lib/features/edit/edit_pin_service.dart 的 EditPinKeys 保持一致；
+/// 数据层不依赖页面层所以直接写字面量。
+const String _demoEditPinSaltKey = 'editpin.salt';
+const String _demoEditPinHashKey = 'editpin.hash';
+const String _demoEditPinFailCountKey = 'editpin.fail_count';
+const String _demoEditPinLockUntilKey = 'editpin.lock_until';
+
+/// 演示库编辑口令的固定盐（16 位 hex，与 EditPinService.setPin 同格式）。
+const String _demoEditPinSalt = 'fmdemo0303a17c2e';
+
+/// 演示库编辑口令明文（李赛 2027-01-01 定）。只用于算哈希，不落文档/日志。
+const String _demoEditPinCode = '1027';
 
 // ── 演示用自定义分类（isSystem=0，只随演示数据写入，不动 13 个系统分类）──
 const String demoCatFood = 'demo_cat_food';
@@ -46,6 +70,7 @@ const String demoCatTopup = 'demo_cat_topup';
 const String demoCatFashion = 'demo_cat_fashion';
 const String demoCatRefund = 'demo_cat_refund';
 const String demoCatTransfer = 'demo_cat_transfer';
+const String demoCatReimburse = 'demo_cat_reimburse';
 
 class DemoCategorySeed {
   const DemoCategorySeed(
@@ -81,6 +106,7 @@ const List<DemoCategorySeed> demoCategories = [
   DemoCategorySeed(demoCatFashion, '服饰美容', 'expense', 'checkroom', 5, 30),
   DemoCategorySeed(demoCatRefund, '退款', 'income', 'assignment_return', 12, 31),
   DemoCategorySeed(demoCatTransfer, '转给他人', 'expense', 'swap', 11, 32),
+  DemoCategorySeed(demoCatReimburse, '报销', 'income', 'receipt_long', 9, 33),
 ];
 
 class DemoTxnSeed {
@@ -158,34 +184,39 @@ String _fabUpi(int seed) => '601${demoFakeDigits(seed, 18)}';
 /// 对方卡号掩码（卡号本身截图未给，按统一格式编）。
 String _fabAcct(int seed) => '1102 **** **** ${demoFakeDigits(seed, 4)}';
 
-// ── 工资 21 笔（07 截图，收入，分类「工资」）───────────────────
+// ── 工资 24 笔（CSV，收入，分类「工资」，全部每月 12 号）───────────
+// CSV 时间为空 → 统一 20:00；2026-11-12 保留截图真时间 20:34:20（金额按 CSV
+// 改 16,160.00，原截图 16,050.50 作废）。
 
 const String _salaryCounterparty = '智新控制系统有限公司';
 const String _salaryCounterpartyAcct = '1500 **** **** 4307';
 const String _salaryCounterpartyBank = '平安银行';
 
 const List<(String, int)> _salaryRows = [
-  ('2025-06-12 17:50', 1685727),
-  ('2025-07-11 18:55', 1670551),
-  ('2025-08-12 21:20', 2157325),
-  ('2025-09-12 18:14', 1707325),
-  ('2025-10-13 22:35', 2428225),
-  ('2025-11-12 20:09', 1839600),
-  ('2025-12-12 21:06', 1573850),
-  ('2026-01-12 20:00', 1976887),
-  ('2026-02-11 20:32', 2083588),
-  ('2026-03-09 18:40', 5067750),
-  ('2026-03-12 19:00', 1739200),
-  ('2026-04-10 21:44', 1703725),
-  ('2026-05-12 20:36', 2144725),
-  ('2026-06-12 22:42', 2604175),
-  ('2026-07-11 02:02', 1773925),
-  ('2026-08-12 21:26', 1706425),
-  ('2026-09-11 18:16', 1707325),
-  ('2026-10-12 20:22', 1602125),
-  ('2026-11-12 20:34:20', 1605050),
-  ('2026-11-13 17:06', 240000),
-  ('2026-12-11 17:24', 1656250),
+  ('2025-01-12 20:00', 1770000),
+  ('2025-02-12 20:00', 1744000),
+  ('2025-03-12 20:00', 1735000),
+  ('2025-04-12 20:00', 1715000),
+  ('2025-05-12 20:00', 1709000),
+  ('2025-06-12 20:00', 1694000),
+  ('2025-07-12 20:00', 1671000),
+  ('2025-08-12 20:00', 1663000),
+  ('2025-09-12 20:00', 1644000),
+  ('2025-10-12 20:00', 1633000),
+  ('2025-11-12 20:00', 1611000),
+  ('2025-12-12 20:00', 1580000),
+  ('2026-01-12 20:00', 1770000),
+  ('2026-02-12 20:00', 1750000),
+  ('2026-03-12 20:00', 1738000),
+  ('2026-04-12 20:00', 1722000),
+  ('2026-05-12 20:00', 1712000),
+  ('2026-06-12 20:00', 1704000),
+  ('2026-07-12 20:00', 1680000),
+  ('2026-08-12 20:00', 1667000),
+  ('2026-09-12 20:00', 1648000),
+  ('2026-10-12 20:00', 1637000),
+  ('2026-11-12 20:34:20', 1616000),
+  ('2026-12-12 20:00', 1580000),
 ];
 
 /// 2026-11-12 20:34 那笔（截图有秒 :20、有流水号真值）。
@@ -208,12 +239,37 @@ final List<DemoTxnSeed> demoSalaryTransactions = [
     ),
 ];
 
-// ── 转账 15 笔（转账记录截图，分类「转给他人」）─────────────────
+// ── 报销 4 笔（CSV 收入行，分类「报销」，对方同工资公司）─────────
+// CSV 时间为空 → 统一 15:00（CSV 备注：日期按当月 15 日占位）。
+
+const List<(String, int)> _reimburseRows = [
+  ('2026-05-15 15:00', 399000),
+  ('2026-06-15 15:00', 127752),
+  ('2026-11-15 15:00', 529259),
+  ('2026-12-15 15:00', 272538),
+];
+
+final List<DemoTxnSeed> demoReimburseTransactions = [
+  for (var i = 0; i < _reimburseRows.length; i++)
+    DemoTxnSeed(
+      time: _reimburseRows[i].$1,
+      amountMinor: _reimburseRows[i].$2,
+      direction: 'income',
+      categoryId: demoCatReimburse,
+      counterparty: _salaryCounterparty,
+      counterpartyAcct: _salaryCounterpartyAcct,
+      counterpartyBank: _salaryCounterpartyBank,
+      serialNo: _fabBankSerial(_reimburseRows[i].$1, 151 + i),
+    ),
+];
+
+// ── 转账 50 笔（全部只转给张园园，分类「转给他人」）───────────────
 
 const String _zhangCounterparty = '张园园';
 const String _zhangCounterpartyAcct = '6222620610030430920';
 const String _zhangCounterpartyBank = '交通银行';
 
+/// 2026 年 14 笔：CSV 逐笔（金额 / 日期 / 时间与 CSV、截图一致）。
 const List<(String, int)> _transferToZhangRows = [
   ('2026-02-22 12:31', -1600000),
   ('2026-03-16 12:11', -3030000),
@@ -232,39 +288,88 @@ const List<(String, int)> _transferToZhangRows = [
   ('2026-12-11 17:56:41', -100000),
 ];
 
+/// 2025 年 12 笔：CSV 金额（全 12 号，CSV 无时间 → 编 19~22 点）。
+const List<int> _transfer2025Amounts = [
+  1580000, 1536000, 1590000, 1525000, 1568000, 1512000,
+  1594000, 1548000, 1576000, 1531000, 1585000, 1550000,
+];
+
+/// 2024 年 12 笔（李赛 2027-01-01 定：每月 12 号 16000，偶尔 15000）。
+const List<int> _transfer2024Amounts = [
+  1600000, 1600000, 1500000, 1600000, 1600000, 1600000,
+  1500000, 1600000, 1600000, 1600000, 1500000, 1600000,
+];
+
+/// 2023 年 12 笔（同 2024 口径）。
+const List<int> _transfer2023Amounts = [
+  1600000, 1500000, 1600000, 1600000, 1500000, 1600000,
+  1600000, 1600000, 1500000, 1600000, 1600000, 1600000,
+];
+
+/// 每月 12 号的转账时间（编：19:00 ~ 22:59 之间按 idx 变化，确定性）。
+String _monthlyTransferTime(int year, int month, int idx) {
+  final hh = 19 + idx % 4;
+  final mn = (idx * 17 + 7) % 60;
+  return '$year-${month.toString().padLeft(2, '0')}-12 '
+      '$hh:${mn.toString().padLeft(2, '0')}';
+}
+
 /// 2026-11-13 21:47 那笔（截图有流水号 + 银联指令号真值）。
 const String _transferRealTime = '2026-11-13 21:47';
 const String _transferRealSerial = '2611131160000000473458938080526';
 const String _transferRealUpi = '601847515026882943766';
 
-final List<DemoTxnSeed> demoTransferTransactions = [
-  for (var i = 0; i < _transferToZhangRows.length; i++)
+DemoTxnSeed _zhangTransfer(
+  String time,
+  int amountMinor,
+  int serialSeed,
+  int upiSeed,
+) =>
     DemoTxnSeed(
-      time: _transferToZhangRows[i].$1,
-      amountMinor: _transferToZhangRows[i].$2,
+      time: time,
+      amountMinor: amountMinor,
       direction: 'transfer',
       categoryId: demoCatTransfer,
       counterparty: _zhangCounterparty,
       counterpartyAcct: _zhangCounterpartyAcct,
       counterpartyBank: _zhangCounterpartyBank,
-      serialNo: _transferToZhangRows[i].$1 == _transferRealTime
+      serialNo: time == _transferRealTime
           ? _transferRealSerial
-          : _fabTransferSerial(_transferToZhangRows[i].$1, 201 + i),
-      unionpayNo: _transferToZhangRows[i].$1 == _transferRealTime
-          ? _transferRealUpi
-          : _fabUpi(301 + i),
+          : _fabTransferSerial(time, serialSeed),
+      unionpayNo:
+          time == _transferRealTime ? _transferRealUpi : _fabUpi(upiSeed),
+    );
+
+final List<DemoTxnSeed> demoTransferTransactions = [
+  for (var i = 0; i < _transferToZhangRows.length; i++)
+    _zhangTransfer(
+      _transferToZhangRows[i].$1,
+      _transferToZhangRows[i].$2,
+      201 + i,
+      301 + i,
     ),
-  DemoTxnSeed(
-    time: '2026-09-14 17:19',
-    amountMinor: -100000,
-    direction: 'transfer',
-    categoryId: demoCatTransfer,
-    counterparty: '李赛',
-    counterpartyAcct: '6217002870123456789',
-    counterpartyBank: '中国建设银行',
-    serialNo: _fabTransferSerial('2026-09-14 17:19', 351),
-    unionpayNo: _fabUpi(352),
-  ),
+  // 2026-01 无转账：CSV 与截图都没有 → 不编。
+  for (var i = 0; i < 12; i++)
+    _zhangTransfer(
+      _monthlyTransferTime(2025, i + 1, i),
+      -_transfer2025Amounts[i],
+      1200 + i,
+      2200 + i,
+    ),
+  for (var i = 0; i < 12; i++)
+    _zhangTransfer(
+      _monthlyTransferTime(2024, i + 1, i),
+      -_transfer2024Amounts[i],
+      1100 + i,
+      2100 + i,
+    ),
+  for (var i = 0; i < 12; i++)
+    _zhangTransfer(
+      _monthlyTransferTime(2023, i + 1, i),
+      -_transfer2023Amounts[i],
+      1000 + i,
+      2000 + i,
+    ),
 ];
 
 // ── 真实消费 11 笔（00-场景01 明细截图；卡号/流水号截图没给 → 编）──
@@ -386,7 +491,7 @@ String _householdKey(DemoTxnSeed s) =>
     '${demoOccurredAtMs(s.time) ~/ 60000}|${s.amountMinor}|${s.counterparty}';
 
 /// 生成居家消费：2025-06 ~ 2026-12，每月 6~8 笔，金额偏小额；
-/// 2026-12 只到 12-10（12-11 发工资后不再消费，保证 5,566.29 余额口径一致）。
+/// 2026-12 只到 12-10（12-11 之后不再消费）。
 List<DemoTxnSeed> _buildHouseholdTransactions() {
   final out = <DemoTxnSeed>[];
   final used = <String>{
@@ -458,9 +563,10 @@ List<DemoTxnSeed> _buildHouseholdTransactions() {
 final List<DemoTxnSeed> demoFabricatedTransactions =
     _buildHouseholdTransactions();
 
-/// 全量演示流水：工资 21 + 转账 15 + 真实消费 11 + 居家消费（编）。
+/// 全量演示流水：工资 24 + 报销 4 + 转账 50 + 真实消费 11 + 居家消费（编）。
 final List<DemoTxnSeed> demoTransactions = [
   ...demoSalaryTransactions,
+  ...demoReimburseTransactions,
   ...demoTransferTransactions,
   ...demoRealConsumptionTransactions,
   ...demoFabricatedTransactions,
@@ -473,7 +579,7 @@ String _directionLabel(String direction) => switch (direction) {
   _ => '消费',
 };
 
-/// 空库 / v1 演示库时写入 v2 演示数据；有用户自己的流水则不动，只记标记。
+/// 空库 / 旧演示库时写入 v3 演示数据；有用户自己的流水则不动，只记标记。
 ///
 /// 由 [AppDatabase] 的 beforeOpen 调用（仅正式库，测试库默认不调用）。
 Future<void> seedDemoDataIfNeeded(AppDatabase db) async {
@@ -561,7 +667,7 @@ Future<void> seedDemoDataIfNeeded(AppDatabase db) async {
       mode: InsertMode.insertOrIgnore,
     );
     if (!isEmpty) {
-      // 重置 v1 演示库：先删旧演示流水（外键），再删旧演示账户。
+      // 重置 v1/v2 演示库：先删旧演示流水（外键），再删旧演示账户。
       b.deleteWhere(db.txnTable, (t) => t.id.like('demo-%'));
       b.deleteWhere(db.accountTable, (a) => a.id.equals(demoAccountId));
     }
@@ -583,4 +689,14 @@ Future<void> seedDemoDataIfNeeded(AppDatabase db) async {
     b.insertAll(db.txnTable, companions);
   });
   await db.settingsDao.set(demoSeedSettingKey, demoSeedVersion, now);
+
+  // 演示库预置编辑口令（只存盐 + 哈希，与 EditPinService 同口径）；清失败计数/锁定。
+  await db.settingsDao.set(_demoEditPinSaltKey, _demoEditPinSalt, now);
+  await db.settingsDao.set(
+    _demoEditPinHashKey,
+    sha256Hex('$_demoEditPinSalt:$_demoEditPinCode'),
+    now,
+  );
+  await db.settingsDao.set(_demoEditPinFailCountKey, '0', now);
+  await db.settingsDao.set(_demoEditPinLockUntilKey, '0', now);
 }

@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'edit_pin_service.dart';
 
-/// 6 位数字口令键盘验证页（契约 §三.1：已设置口令→弹 6 位数字口令键盘）。
+/// 数字口令键盘验证页（契约 §三.1：已设置口令→弹数字口令键盘；支持 4–6 位）。
+/// 2027-01-01 演示库口令改为 4 位，提示同步放宽为「4–6 位数字口令」。
 /// 补契约 §六·补.4 登记的非阻断偏差：原实现为对话框文本框，此处新增
 /// 数字键盘页。注：契约写「复用 SecurityGate 的 PIN 键盘」，但
 /// SecurityGate 本身用数字文本框、无键盘组件可复用——本组件为新建，
@@ -106,7 +107,7 @@ class _EditPinVerifyPageState extends ConsumerState<EditPinVerifyPage> {
             SizedBox(
               height: 20,
               child: _error.isEmpty
-                  ? const Text('请输入 6 位数字口令',
+                  ? const Text('请输入 4–6 位数字口令',
                       style: TextStyle(fontSize: 13, color: Color(0xFF999999)))
                   : Text(_error,
                       style: const TextStyle(

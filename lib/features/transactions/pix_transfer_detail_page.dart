@@ -215,6 +215,8 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                 style: const TextStyle(fontSize: 14, color: Colors.white70),
               ),
               const SizedBox(height: 8),
+              // 金额区「编辑」小标签已按李赛 2027-01-01 要求去掉，只留双指长按
+              // 门槛（金额区仍可双指长按 → 口令门禁 → 编辑）。
               TwoFingerLongPress(
                 onTwoFingerLongPress: _editAmount,
                 child: Row(
@@ -230,26 +232,6 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // §三：转账详情金额区是门禁编辑触发面（双指长按/编辑按钮）。
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _editAmount,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.white38, width: 0.8),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          '编辑',
-                          style: TextStyle(fontSize: 12, color: Colors.white70),
                         ),
                       ),
                     ),

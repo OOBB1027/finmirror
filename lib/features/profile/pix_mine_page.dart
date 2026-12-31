@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../shared/widgets/demo_toast.dart';
 import '../../theme/pix_tokens.dart';
+import '../accounts/pix_overview_page.dart' show PixFmtPlain;
 
 /// 我的页 —— 像素级对齐 01 截图（口袋银行「我的」）。
 /// 顶部（返回/消息/设置/快捷服务 + 头像/姓名/会员）与「我的」底部胶囊为贴图；
@@ -171,7 +172,8 @@ class PixMinePage extends ConsumerWidget {
 
   // ── 金融账户卡 ─────────────────────────────────────────
   Widget _financeCard(BuildContext context, int totalAssetsMinor) {
-    final total = (totalAssetsMinor / 100.0).toStringAsFixed(2);
+    // 千分位，与总览 / 财富 / 总资产页统一（如 1,020.78）。
+    final total = PixFmtPlain.thousandsNum(totalAssetsMinor);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: PixGrid.cardMarginH),
       padding: const EdgeInsets.all(12),

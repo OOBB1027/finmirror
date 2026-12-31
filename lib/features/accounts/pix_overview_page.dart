@@ -127,6 +127,7 @@ class PixOverviewPage extends ConsumerWidget {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             total,
+                            key: const Key('pix-overview-asset-total'),
                             style: const TextStyle(
                               fontSize: 30,
                               fontWeight: FontWeight.w800,
@@ -157,49 +158,39 @@ class PixOverviewPage extends ConsumerWidget {
           const SizedBox(height: 12),
           Row(
             children: [
+              // 可用余额：只显示，不支持点击（李赛 2027-01-01：数字旁不要箭头、
+              // 不要支持点击；之前整块挂了 GestureDetector 会跳去转账记录）。
               Expanded(
-                child: GestureDetector(
-                  onTap: () =>
-                      Navigator.of(context).pushNamed('/pix-transfers'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Text(
-                            '可用余额',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.white70,
-                            ),
-                          ),
-                          Icon(
-                            Icons.info_outline,
-                            size: 13,
-                            color: Colors.white54,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Text(
-                            total,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const Icon(
-                            Icons.chevron_right,
-                            size: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Text(
+                          '可用余额',
+                          style: TextStyle(
+                            fontSize: 13,
                             color: Colors.white70,
                           ),
-                        ],
+                        ),
+                        Icon(
+                          Icons.info_outline,
+                          size: 13,
+                          color: Colors.white54,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      total,
+                      key: const Key('pix-overview-available-balance'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
               const Expanded(

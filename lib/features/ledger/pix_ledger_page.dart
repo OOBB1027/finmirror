@@ -188,11 +188,15 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
       _LedgerChip.all => (null, const <String>{}),
       _LedgerChip.income => ('income', const <String>{}),
       _LedgerChip.refund => ('refund', const <String>{}),
-      // 「还款」在截图中与收入并列展示；数据层无 repay 方向 → 退化为转账方向过滤
-      _LedgerChip.repayment => ('transfer', const <String>{}),
-      // 网购/餐饮 chipe 映射到真实分类 id（DB category 表）。
-      _LedgerChip.shopping => (null, const {'shopping'}),
-      _LedgerChip.food => (null, const {'food'}),
+      // 「还款」= 真实还款方向 repay：库里没有还款流水 → 空列表（李赛 2027-01-01：
+      // 「还款怎么显示的是转账记录，这个不应该有内容」；之前退化成 transfer）。
+      _LedgerChip.repayment => ('repay', const <String>{}),
+      // 网购/餐饮 chips 映射到真实分类 id（DB category 表）。
+      // 自审整改 R1：演示库的日常消费用的是演示分类（demo_cat_online /
+      // demo_cat_food），只查系统分类 id（shopping / food）会是空列表；
+      // 两组 id 都带上，用户自己导入的流水（系统分类）也照常命中。
+      _LedgerChip.shopping => (null, const {'shopping', 'demo_cat_online'}),
+      _LedgerChip.food => (null, const {'food', 'demo_cat_food'}),
     };
     String? accountId;
     String? source;
@@ -556,10 +560,10 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
             ),
           );
           // 常用筛选：能落到真实方向/分类的走真实过滤（工资=salary 等）。
-          Widget quickPill(String label, {String? dir, String? cat}) {
+          Widget quickPill(String label, {String? dir, List<String>? cats}) {
             final on =
                 (dir != null && pendingDir == dir) ||
-                (cat != null && pendingCats.contains(cat));
+                (cats != null && cats.any(pendingCats.contains));
             return Expanded(
               child: Center(
                 child: pill(
@@ -568,11 +572,12 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
                   onTap: () => setSheet(() {
                     if (dir != null) {
                       pendingDir = on ? null : dir;
-                    } else if (cat != null) {
+                    } else if (cats != null) {
+                      // 一组同义分类 id 一起选/一起取消（系统分类 + 演示分类）。
                       if (on) {
-                        pendingCats.remove(cat);
+                        pendingCats.removeAll(cats);
                       } else {
-                        pendingCats.add(cat);
+                        pendingCats.addAll(cats);
                       }
                     }
                   }),
@@ -601,16 +606,19 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
                   Row(
                     children: [
                       quickPill('收入', dir: 'income'),
-                      quickPill('工资', cat: 'salary'),
+                      quickPill('工资', cats: const ['salary']),
                       quickPill('退款', dir: 'refund'),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      quickPill('还款', dir: 'transfer'),
-                      quickPill('网购', cat: 'shopping'),
-                      quickPill('餐饮', cat: 'food'),
+                      quickPill('还款', dir: 'repay'),
+                      quickPill(
+                        '网购',
+                        cats: const ['shopping', 'demo_cat_online'],
+                      ),
+                      quickPill('餐饮', cats: const ['food', 'demo_cat_food']),
                     ],
                   ),
                   section('金额区间'),
@@ -749,7 +757,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
                                 _chip = switch (pendingDir) {
                                   'income' => _LedgerChip.income,
                                   'refund' => _LedgerChip.refund,
-                                  'transfer' => _LedgerChip.repayment,
+                                  'repay' => _LedgerChip.repayment,
                                   _ => _LedgerChip.all,
                                 };
                               } else if (_chip == _LedgerChip.all &&

@@ -11,7 +11,7 @@ import '../../theme/pix_tokens.dart';
 
 /// 转账记录页（场景03，图03/04）。
 /// 顶栏「转账记录」+「快」圆钮；搜索框+日期图标；筛选行
-/// 最近一年▾ / 储蓄卡(4…▾(橙) / 全部类型▾ / 金额区间▾（均为可交互筛选）；
+/// 全部▾ / 储蓄卡(4…▾(橙) / 全部类型▾ / 金额区间▾（均为可交互筛选）；
 /// 按月分组列表（行=银行图标 / 转给-张… / 日期 转账 / -¥… / 转账成功）；
 /// 点行 → /pix-transfer-detail(args=txnId)。
 final _transferTxnsProvider = FutureProvider.autoDispose
@@ -78,7 +78,8 @@ class PixTransfersPage extends ConsumerStatefulWidget {
 }
 
 class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
-  String _timeLabel = '最近一年';
+  // 2027-01-01 李赛：转账记录要能看到 2023~2026 全部记录，默认不再限「最近一年」。
+  String _timeLabel = '全部';
   int? _fromMs;
   int? _toMs;
   bool _timePanelOpen = false;
@@ -93,18 +94,19 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
   @override
   void initState() {
     super.initState();
-    // 默认「最近一年」（截图口径）：近 12 个月。
+    // 默认「全部」（2027-01-01 李赛要求能看到 25/24/23 年记录）：
+    // 起始不限，结束只挡未来月份的流水。
+    _fromMs = null;
+    _toMs = _upToNowMs;
+  }
+
+  /// 时间上限：当月最后一天 23:59:59.999（挡未来月份，不挡本月）。
+  /// 每次现算——选了某年/某月后，「全部」「最近一周」等仍按当前时间取上限，
+  /// 不沿用上一次筛选留下的 _toMs（自审整改 R1：否则选了 2023 再点「全部」
+  /// 只会显示到 2023 年底）。
+  static int get _upToNowMs {
     final now = DateTime.now();
-    _fromMs = DateTime(now.year - 1, now.month, now.day).millisecondsSinceEpoch;
-    _toMs = DateTime(
-      now.year,
-      now.month + 1,
-      1,
-      23,
-      59,
-      59,
-      999,
-    ).millisecondsSinceEpoch;
+    return DateTime(now.year, now.month + 1, 1).millisecondsSinceEpoch - 1;
   }
 
   @override
@@ -565,6 +567,11 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
             runSpacing: 12,
             children: [
               pill(
+                '全部',
+                active: _timeLabel == '全部',
+                onTap: () => apply('全部', null, _upToNowMs),
+              ),
+              pill(
                 '最近一周',
                 active: _timeLabel == '最近一周',
                 onTap: () => apply(
@@ -574,7 +581,7 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
                     now.month,
                     now.day - 7,
                   ).millisecondsSinceEpoch,
-                  _toMs,
+                  _upToNowMs,
                 ),
               ),
               pill(
@@ -600,7 +607,7 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
                 onTap: () => apply(
                   '最近三月',
                   DateTime(now.year, now.month - 3, 1).millisecondsSinceEpoch,
-                  _toMs,
+                  _upToNowMs,
                 ),
               ),
               pill(
@@ -613,7 +620,7 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
                     now.month,
                     now.day,
                   ).millisecondsSinceEpoch,
-                  _toMs,
+                  _upToNowMs,
                 ),
               ),
             ],
@@ -639,7 +646,8 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
   }
 
   Future<void> _pickYear(DateTime now) async {
-    final years = List.generate(4, (i) => now.year - i);
+    // 含 2023 年（2027-01-01 李赛：23/24/25 年记录都要能看到）。
+    final years = List.generate(5, (i) => now.year - i);
     final idx = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: PixColors.card,
@@ -667,7 +675,12 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
   }
 
   Future<void> _pickMonth(DateTime now) async {
-    final months = List.generate(12, (i) => i + 1);
+    // 最近 49 个月（含 2023 年 1 月）。自审整改 R1：原来只列「今年 12 个月」，
+    // 到 2027-01 全是空月份；李赛要看 23/24/25 年记录，按月也得能选到。
+    final months = List.generate(
+      49,
+      (i) => DateTime(now.year, now.month - i),
+    );
     final idx = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: PixColors.card,
@@ -676,10 +689,10 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
           height: 300,
           child: ListView(
             children: [
-              for (final m in months)
+              for (var i = 0; i < months.length; i++)
                 ListTile(
-                  title: Text('${now.year}年$m月'),
-                  onTap: () => Navigator.pop(ctx, m),
+                  title: Text('${months[i].year}年${months[i].month}月'),
+                  onTap: () => Navigator.pop(ctx, i),
                 ),
             ],
           ),
@@ -687,10 +700,11 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
       ),
     );
     if (idx == null || !mounted) return;
+    final m = months[idx];
     setState(() {
-      _timeLabel = '${now.year}年$idx月';
-      _fromMs = DateTime(now.year, idx).millisecondsSinceEpoch;
-      _toMs = DateTime(now.year, idx + 1).millisecondsSinceEpoch - 1;
+      _timeLabel = '${m.year}年${m.month}月';
+      _fromMs = DateTime(m.year, m.month).millisecondsSinceEpoch;
+      _toMs = DateTime(m.year, m.month + 1).millisecondsSinceEpoch - 1;
       _timePanelOpen = false;
     });
   }
