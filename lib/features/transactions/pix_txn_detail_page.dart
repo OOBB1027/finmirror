@@ -14,10 +14,12 @@ final _pixTxnDetailByIdProvider = FutureProvider.family<Txn?, String>(
 );
 
 /// 交易详情页（场景01 图09）。
-/// 白卡(分类图标+分类名 / 大字 ±金额(长按「编辑」→口令门禁) / 余额) +
+/// 白卡(分类图标+分类名 / 大字 ±金额(长按「编辑」→口令门禁)) +
 /// 字段组1(交易时间到秒 / 交易账户) + 字段组2(对方户名/对方账户/对方银行/交易摘要) +
 /// 字段组3(流水号 / 交易分类可点改 / 备注灰字占位) +
 /// 「查看往来交易」「交易查询指引」蓝链 + 话费自动充促销卡(自制占位)。
+/// 2026-12-31 李赛定：详情页不再显示「余额」；对方银行 / 流水号直接读交易表
+/// 新列（没有就显示「—」），不再按 txnId 算假号。
 class PixTxnDetailPage extends ConsumerStatefulWidget {
   const PixTxnDetailPage({super.key, required this.txnId});
   final String txnId;
@@ -147,25 +149,27 @@ class _PixTxnDetailPageState extends ConsumerState<PixTxnDetailPage> {
     final time =
         '${d.year}-${two(d.month)}-${two(d.day)} '
         '${two(d.hour)}:${two(d.minute)}:${two(d.second)}';
-    final seed = t.id.hashCode.toUnsigned(32);
-    final serial =
-        '${d.year % 100}${two(d.month)}${two(d.day)}'
-        '26112${(seed % 100000000).toString().padLeft(8, '0')}434';
+    final serialRaw = (t.serialNo ?? '').trim();
+    final serial = serialRaw.isEmpty ? '—' : serialRaw;
 
-    // 对方银行/对方账户与转账详情页（pix_transfer_detail_page）同口径：
-    // counterparty「转给-X-银行…」按 '-' 拆分取银行段；解析不出显示 —，
-    // 不写死「平安银行」，也不用 seed 编造对方账户（评审 r2 P2-1）。
+    // 对方银行/对方账户：优先读交易表新列（v2 起单独存）；旧数据
+    // counterparty「转给-X-银行…」按 '-' 拆出银行段兜底；解析不出显示 —。
+    final bankRaw = (t.counterpartyBank ?? '').trim();
     final cpParts = (t.counterparty ?? '').split('-');
-    final bankName = cpParts.length >= 3 && cpParts[2].trim().isNotEmpty
-        ? cpParts[2].trim()
-        : '—';
+    final legacyBank =
+        cpParts.length >= 3 && cpParts[2].trim().isNotEmpty
+            ? cpParts[2].trim()
+            : '';
+    final bankName = bankRaw.isNotEmpty
+        ? bankRaw
+        : (legacyBank.isEmpty ? '—' : legacyBank);
     final acct = (t.counterpartyAcct ?? '').trim();
     final counterAcct = acct.isEmpty ? '—' : acct;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
       children: [
-        // 白卡：分类 / 大字金额(双指长按编辑→口令) / 余额
+        // 白卡：分类 / 大字金额(双指长按编辑→口令)；2026-12-31 起不显示余额
         Container(
           padding: const EdgeInsets.symmetric(vertical: 22),
           decoration: BoxDecoration(
@@ -194,12 +198,17 @@ class _PixTxnDetailPageState extends ConsumerState<PixTxnDetailPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      '${t.amountMinor < 0 ? "-" : "+"}${PixFmt.thousands(t.amountMinor).substring(1)}',
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        color: PixColors.amount,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${t.amountMinor < 0 ? "-" : "+"}${PixFmt.thousands(t.amountMinor).substring(1)}',
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                            color: PixColors.amount,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -210,13 +219,6 @@ class _PixTxnDetailPageState extends ConsumerState<PixTxnDetailPage> {
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t.balanceAfterMinor == null
-                    ? '余额 —'
-                    : '余额 ${PixFmt.thousands(t.balanceAfterMinor!).substring(1)}',
-                style: const TextStyle(fontSize: 14, color: PixColors.textSub),
               ),
             ],
           ),

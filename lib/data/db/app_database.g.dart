@@ -2337,6 +2337,39 @@ class $TxnTableTable extends TxnTable with TableInfo<$TxnTableTable, Txn> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _counterpartyBankMeta = const VerificationMeta(
+    'counterpartyBank',
+  );
+  @override
+  late final GeneratedColumn<String> counterpartyBank = GeneratedColumn<String>(
+    'counterparty_bank',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _serialNoMeta = const VerificationMeta(
+    'serialNo',
+  );
+  @override
+  late final GeneratedColumn<String> serialNo = GeneratedColumn<String>(
+    'serial_no',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unionpayNoMeta = const VerificationMeta(
+    'unionpayNo',
+  );
+  @override
+  late final GeneratedColumn<String> unionpayNo = GeneratedColumn<String>(
+    'unionpay_no',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -2460,6 +2493,9 @@ class $TxnTableTable extends TxnTable with TableInfo<$TxnTableTable, Txn> {
     type,
     counterparty,
     counterpartyAcct,
+    counterpartyBank,
+    serialNo,
+    unionpayNo,
     note,
     categoryId,
     balanceAfterMinor,
@@ -2551,6 +2587,27 @@ class $TxnTableTable extends TxnTable with TableInfo<$TxnTableTable, Txn> {
           data['counterparty_acct']!,
           _counterpartyAcctMeta,
         ),
+      );
+    }
+    if (data.containsKey('counterparty_bank')) {
+      context.handle(
+        _counterpartyBankMeta,
+        counterpartyBank.isAcceptableOrUnknown(
+          data['counterparty_bank']!,
+          _counterpartyBankMeta,
+        ),
+      );
+    }
+    if (data.containsKey('serial_no')) {
+      context.handle(
+        _serialNoMeta,
+        serialNo.isAcceptableOrUnknown(data['serial_no']!, _serialNoMeta),
+      );
+    }
+    if (data.containsKey('unionpay_no')) {
+      context.handle(
+        _unionpayNoMeta,
+        unionpayNo.isAcceptableOrUnknown(data['unionpay_no']!, _unionpayNoMeta),
       );
     }
     if (data.containsKey('note')) {
@@ -2675,6 +2732,18 @@ class $TxnTableTable extends TxnTable with TableInfo<$TxnTableTable, Txn> {
         DriftSqlType.string,
         data['${effectivePrefix}counterparty_acct'],
       ),
+      counterpartyBank: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counterparty_bank'],
+      ),
+      serialNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}serial_no'],
+      ),
+      unionpayNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unionpay_no'],
+      ),
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -2738,6 +2807,15 @@ class Txn extends DataClass implements Insertable<Txn> {
   final String? type;
   final String? counterparty;
   final String? counterpartyAcct;
+
+  /// 对方银行（如「平安银行」「交通银行」）；v2 起单独存，不再从户名字串拆。
+  final String? counterpartyBank;
+
+  /// 流水号（银行流水号 / 交易流水号）。
+  final String? serialNo;
+
+  /// 银联指令号（转账详情页用）。
+  final String? unionpayNo;
   final String? note;
   final String? categoryId;
   final int? balanceAfterMinor;
@@ -2760,6 +2838,9 @@ class Txn extends DataClass implements Insertable<Txn> {
     this.type,
     this.counterparty,
     this.counterpartyAcct,
+    this.counterpartyBank,
+    this.serialNo,
+    this.unionpayNo,
     this.note,
     this.categoryId,
     this.balanceAfterMinor,
@@ -2788,6 +2869,15 @@ class Txn extends DataClass implements Insertable<Txn> {
     }
     if (!nullToAbsent || counterpartyAcct != null) {
       map['counterparty_acct'] = Variable<String>(counterpartyAcct);
+    }
+    if (!nullToAbsent || counterpartyBank != null) {
+      map['counterparty_bank'] = Variable<String>(counterpartyBank);
+    }
+    if (!nullToAbsent || serialNo != null) {
+      map['serial_no'] = Variable<String>(serialNo);
+    }
+    if (!nullToAbsent || unionpayNo != null) {
+      map['unionpay_no'] = Variable<String>(unionpayNo);
     }
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
@@ -2829,6 +2919,15 @@ class Txn extends DataClass implements Insertable<Txn> {
       counterpartyAcct: counterpartyAcct == null && nullToAbsent
           ? const Value.absent()
           : Value(counterpartyAcct),
+      counterpartyBank: counterpartyBank == null && nullToAbsent
+          ? const Value.absent()
+          : Value(counterpartyBank),
+      serialNo: serialNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serialNo),
+      unionpayNo: unionpayNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unionpayNo),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       categoryId: categoryId == null && nullToAbsent
           ? const Value.absent()
@@ -2867,6 +2966,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       type: serializer.fromJson<String?>(json['type']),
       counterparty: serializer.fromJson<String?>(json['counterparty']),
       counterpartyAcct: serializer.fromJson<String?>(json['counterpartyAcct']),
+      counterpartyBank: serializer.fromJson<String?>(json['counterpartyBank']),
+      serialNo: serializer.fromJson<String?>(json['serialNo']),
+      unionpayNo: serializer.fromJson<String?>(json['unionpayNo']),
       note: serializer.fromJson<String?>(json['note']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       balanceAfterMinor: serializer.fromJson<int?>(json['balanceAfterMinor']),
@@ -2892,6 +2994,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       'type': serializer.toJson<String?>(type),
       'counterparty': serializer.toJson<String?>(counterparty),
       'counterpartyAcct': serializer.toJson<String?>(counterpartyAcct),
+      'counterpartyBank': serializer.toJson<String?>(counterpartyBank),
+      'serialNo': serializer.toJson<String?>(serialNo),
+      'unionpayNo': serializer.toJson<String?>(unionpayNo),
       'note': serializer.toJson<String?>(note),
       'categoryId': serializer.toJson<String?>(categoryId),
       'balanceAfterMinor': serializer.toJson<int?>(balanceAfterMinor),
@@ -2915,6 +3020,9 @@ class Txn extends DataClass implements Insertable<Txn> {
     Value<String?> type = const Value.absent(),
     Value<String?> counterparty = const Value.absent(),
     Value<String?> counterpartyAcct = const Value.absent(),
+    Value<String?> counterpartyBank = const Value.absent(),
+    Value<String?> serialNo = const Value.absent(),
+    Value<String?> unionpayNo = const Value.absent(),
     Value<String?> note = const Value.absent(),
     Value<String?> categoryId = const Value.absent(),
     Value<int?> balanceAfterMinor = const Value.absent(),
@@ -2937,6 +3045,11 @@ class Txn extends DataClass implements Insertable<Txn> {
     counterpartyAcct: counterpartyAcct.present
         ? counterpartyAcct.value
         : this.counterpartyAcct,
+    counterpartyBank: counterpartyBank.present
+        ? counterpartyBank.value
+        : this.counterpartyBank,
+    serialNo: serialNo.present ? serialNo.value : this.serialNo,
+    unionpayNo: unionpayNo.present ? unionpayNo.value : this.unionpayNo,
     note: note.present ? note.value : this.note,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     balanceAfterMinor: balanceAfterMinor.present
@@ -2971,6 +3084,13 @@ class Txn extends DataClass implements Insertable<Txn> {
       counterpartyAcct: data.counterpartyAcct.present
           ? data.counterpartyAcct.value
           : this.counterpartyAcct,
+      counterpartyBank: data.counterpartyBank.present
+          ? data.counterpartyBank.value
+          : this.counterpartyBank,
+      serialNo: data.serialNo.present ? data.serialNo.value : this.serialNo,
+      unionpayNo: data.unionpayNo.present
+          ? data.unionpayNo.value
+          : this.unionpayNo,
       note: data.note.present ? data.note.value : this.note,
       categoryId: data.categoryId.present
           ? data.categoryId.value
@@ -3004,6 +3124,9 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('type: $type, ')
           ..write('counterparty: $counterparty, ')
           ..write('counterpartyAcct: $counterpartyAcct, ')
+          ..write('counterpartyBank: $counterpartyBank, ')
+          ..write('serialNo: $serialNo, ')
+          ..write('unionpayNo: $unionpayNo, ')
           ..write('note: $note, ')
           ..write('categoryId: $categoryId, ')
           ..write('balanceAfterMinor: $balanceAfterMinor, ')
@@ -3019,7 +3142,7 @@ class Txn extends DataClass implements Insertable<Txn> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     accountId,
     occurredAt,
@@ -3029,6 +3152,9 @@ class Txn extends DataClass implements Insertable<Txn> {
     type,
     counterparty,
     counterpartyAcct,
+    counterpartyBank,
+    serialNo,
+    unionpayNo,
     note,
     categoryId,
     balanceAfterMinor,
@@ -3039,7 +3165,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     createdAt,
     updatedAt,
     deletedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3053,6 +3179,9 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.type == this.type &&
           other.counterparty == this.counterparty &&
           other.counterpartyAcct == this.counterpartyAcct &&
+          other.counterpartyBank == this.counterpartyBank &&
+          other.serialNo == this.serialNo &&
+          other.unionpayNo == this.unionpayNo &&
           other.note == this.note &&
           other.categoryId == this.categoryId &&
           other.balanceAfterMinor == this.balanceAfterMinor &&
@@ -3075,6 +3204,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
   final Value<String?> type;
   final Value<String?> counterparty;
   final Value<String?> counterpartyAcct;
+  final Value<String?> counterpartyBank;
+  final Value<String?> serialNo;
+  final Value<String?> unionpayNo;
   final Value<String?> note;
   final Value<String?> categoryId;
   final Value<int?> balanceAfterMinor;
@@ -3096,6 +3228,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
     this.type = const Value.absent(),
     this.counterparty = const Value.absent(),
     this.counterpartyAcct = const Value.absent(),
+    this.counterpartyBank = const Value.absent(),
+    this.serialNo = const Value.absent(),
+    this.unionpayNo = const Value.absent(),
     this.note = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.balanceAfterMinor = const Value.absent(),
@@ -3118,6 +3253,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
     this.type = const Value.absent(),
     this.counterparty = const Value.absent(),
     this.counterpartyAcct = const Value.absent(),
+    this.counterpartyBank = const Value.absent(),
+    this.serialNo = const Value.absent(),
+    this.unionpayNo = const Value.absent(),
     this.note = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.balanceAfterMinor = const Value.absent(),
@@ -3148,6 +3286,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
     Expression<String>? type,
     Expression<String>? counterparty,
     Expression<String>? counterpartyAcct,
+    Expression<String>? counterpartyBank,
+    Expression<String>? serialNo,
+    Expression<String>? unionpayNo,
     Expression<String>? note,
     Expression<String>? categoryId,
     Expression<int>? balanceAfterMinor,
@@ -3170,6 +3311,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
       if (type != null) 'type': type,
       if (counterparty != null) 'counterparty': counterparty,
       if (counterpartyAcct != null) 'counterparty_acct': counterpartyAcct,
+      if (counterpartyBank != null) 'counterparty_bank': counterpartyBank,
+      if (serialNo != null) 'serial_no': serialNo,
+      if (unionpayNo != null) 'unionpay_no': unionpayNo,
       if (note != null) 'note': note,
       if (categoryId != null) 'category_id': categoryId,
       if (balanceAfterMinor != null) 'balance_after_minor': balanceAfterMinor,
@@ -3194,6 +3338,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
     Value<String?>? type,
     Value<String?>? counterparty,
     Value<String?>? counterpartyAcct,
+    Value<String?>? counterpartyBank,
+    Value<String?>? serialNo,
+    Value<String?>? unionpayNo,
     Value<String?>? note,
     Value<String?>? categoryId,
     Value<int?>? balanceAfterMinor,
@@ -3216,6 +3363,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
       type: type ?? this.type,
       counterparty: counterparty ?? this.counterparty,
       counterpartyAcct: counterpartyAcct ?? this.counterpartyAcct,
+      counterpartyBank: counterpartyBank ?? this.counterpartyBank,
+      serialNo: serialNo ?? this.serialNo,
+      unionpayNo: unionpayNo ?? this.unionpayNo,
       note: note ?? this.note,
       categoryId: categoryId ?? this.categoryId,
       balanceAfterMinor: balanceAfterMinor ?? this.balanceAfterMinor,
@@ -3259,6 +3409,15 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
     }
     if (counterpartyAcct.present) {
       map['counterparty_acct'] = Variable<String>(counterpartyAcct.value);
+    }
+    if (counterpartyBank.present) {
+      map['counterparty_bank'] = Variable<String>(counterpartyBank.value);
+    }
+    if (serialNo.present) {
+      map['serial_no'] = Variable<String>(serialNo.value);
+    }
+    if (unionpayNo.present) {
+      map['unionpay_no'] = Variable<String>(unionpayNo.value);
     }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
@@ -3308,6 +3467,9 @@ class TxnTableCompanion extends UpdateCompanion<Txn> {
           ..write('type: $type, ')
           ..write('counterparty: $counterparty, ')
           ..write('counterpartyAcct: $counterpartyAcct, ')
+          ..write('counterpartyBank: $counterpartyBank, ')
+          ..write('serialNo: $serialNo, ')
+          ..write('unionpayNo: $unionpayNo, ')
           ..write('note: $note, ')
           ..write('categoryId: $categoryId, ')
           ..write('balanceAfterMinor: $balanceAfterMinor, ')
@@ -6113,6 +6275,9 @@ typedef $$TxnTableTableCreateCompanionBuilder = TxnTableCompanion Function({
   Value<String?> type,
   Value<String?> counterparty,
   Value<String?> counterpartyAcct,
+  Value<String?> counterpartyBank,
+  Value<String?> serialNo,
+  Value<String?> unionpayNo,
   Value<String?> note,
   Value<String?> categoryId,
   Value<int?> balanceAfterMinor,
@@ -6135,6 +6300,9 @@ typedef $$TxnTableTableUpdateCompanionBuilder = TxnTableCompanion Function({
   Value<String?> type,
   Value<String?> counterparty,
   Value<String?> counterpartyAcct,
+  Value<String?> counterpartyBank,
+  Value<String?> serialNo,
+  Value<String?> unionpayNo,
   Value<String?> note,
   Value<String?> categoryId,
   Value<int?> balanceAfterMinor,
@@ -6250,6 +6418,21 @@ class $$TxnTableTableFilterComposer
 
   ColumnFilters<String> get counterpartyAcct => $composableBuilder(
     column: $table.counterpartyAcct,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get counterpartyBank => $composableBuilder(
+    column: $table.counterpartyBank,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serialNo => $composableBuilder(
+    column: $table.serialNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unionpayNo => $composableBuilder(
+    column: $table.unionpayNo,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6412,6 +6595,21 @@ class $$TxnTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get counterpartyBank => $composableBuilder(
+    column: $table.counterpartyBank,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serialNo => $composableBuilder(
+    column: $table.serialNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unionpayNo => $composableBuilder(
+    column: $table.unionpayNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get note => $composableBuilder(
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
@@ -6563,6 +6761,19 @@ class $$TxnTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get counterpartyBank => $composableBuilder(
+    column: $table.counterpartyBank,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get serialNo =>
+      $composableBuilder(column: $table.serialNo, builder: (column) => column);
+
+  GeneratedColumn<String> get unionpayNo => $composableBuilder(
+    column: $table.unionpayNo,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
 
@@ -6702,6 +6913,9 @@ class $$TxnTableTableTableManager
                 Value<String?> type = const Value.absent(),
                 Value<String?> counterparty = const Value.absent(),
                 Value<String?> counterpartyAcct = const Value.absent(),
+                Value<String?> counterpartyBank = const Value.absent(),
+                Value<String?> serialNo = const Value.absent(),
+                Value<String?> unionpayNo = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<int?> balanceAfterMinor = const Value.absent(),
@@ -6723,6 +6937,9 @@ class $$TxnTableTableTableManager
                 type: type,
                 counterparty: counterparty,
                 counterpartyAcct: counterpartyAcct,
+                counterpartyBank: counterpartyBank,
+                serialNo: serialNo,
+                unionpayNo: unionpayNo,
                 note: note,
                 categoryId: categoryId,
                 balanceAfterMinor: balanceAfterMinor,
@@ -6746,6 +6963,9 @@ class $$TxnTableTableTableManager
                 Value<String?> type = const Value.absent(),
                 Value<String?> counterparty = const Value.absent(),
                 Value<String?> counterpartyAcct = const Value.absent(),
+                Value<String?> counterpartyBank = const Value.absent(),
+                Value<String?> serialNo = const Value.absent(),
+                Value<String?> unionpayNo = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<int?> balanceAfterMinor = const Value.absent(),
@@ -6767,6 +6987,9 @@ class $$TxnTableTableTableManager
                 type: type,
                 counterparty: counterparty,
                 counterpartyAcct: counterpartyAcct,
+                counterpartyBank: counterpartyBank,
+                serialNo: serialNo,
+                unionpayNo: unionpayNo,
                 note: note,
                 categoryId: categoryId,
                 balanceAfterMinor: balanceAfterMinor,

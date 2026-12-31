@@ -51,6 +51,17 @@ abstract final class FmRoutes {
     );
   }
 
+  /// 启动时只压 initialRoute 这一条（2026-12-31 李赛报「点我的再返回进另一个界面」）。
+  /// MaterialApp 默认会把 '/' 和 '/pix-start' 一起压栈，一返回就露出旧版三 Tab 首页
+  /// （FmAppShell），看起来像进了另一个界面。这里只生成 initialRoute 自己；
+  /// 名字没登记时退回首页。
+  static List<Route<dynamic>> onGenerateInitialRoutes(String initialRoute) {
+    final route =
+        onGenerateRoute(RouteSettings(name: initialRoute)) ??
+        onGenerateRoute(const RouteSettings(name: home));
+    return [?route];
+  }
+
   static final Map<String, Widget Function(Object? args)> _builders = {
     home: (_) => const FmAppShell(),
     '/pix': (_) => const PixAppShell(),

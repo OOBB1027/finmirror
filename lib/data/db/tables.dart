@@ -86,6 +86,16 @@ class TxnTable extends Table {
   TextColumn get counterparty => text().nullable()();
   TextColumn get counterpartyAcct =>
       text().nullable().named('counterparty_acct')();
+
+  /// 对方银行（如「平安银行」「交通银行」）；v2 起单独存，不再从户名字串拆。
+  TextColumn get counterpartyBank =>
+      text().nullable().named('counterparty_bank')();
+
+  /// 流水号（银行流水号 / 交易流水号）。
+  TextColumn get serialNo => text().nullable().named('serial_no')();
+
+  /// 银联指令号（转账详情页用）。
+  TextColumn get unionpayNo => text().nullable().named('unionpay_no')();
   TextColumn get note => text().nullable()();
   TextColumn get categoryId =>
       text().nullable().references(CategoryTable, #id).named('category_id')();

@@ -76,6 +76,10 @@ class _FmAppView extends ConsumerWidget {
           initialRoute: const bool.fromEnvironment('pixShell')
               ? '/pix-start'
               : FmRoutes.home,
+          // 初始路由只压一条（2026-12-31 李赛报「点我的再返回进另一个界面」）：
+          // 框架默认会把 '/' 和 '/pix-start' 一起压栈，'/' 是旧版三 Tab 主页，
+          // 返回一弹就露出旧界面。这里只生成 initialRoute 自己。
+          onGenerateInitialRoutes: FmRoutes.onGenerateInitialRoutes,
         );
       },
     );

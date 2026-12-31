@@ -216,15 +216,16 @@ void main() {
           reason: '不得再用 seed 编造对方账户');
     });
 
-    testWidgets('无解析结果 → 对方银行/对方账户显示 —', (tester) async {
+    testWidgets('无解析结果 → 对方银行/对方账户/流水号显示 —', (tester) async {
       tester.view.physicalSize = const Size(1200, 2622);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await insertTxn('d2', cp: '瑞幸咖啡');
       await pump(tester, 'd2');
-      expect(find.text('—'), findsNWidgets(2),
-          reason: '对方账户与对方银行均降级为 —');
+      // 2026-12-31：流水号也改读交易表新列（缺省显示 —），故为 3 个。
+      expect(find.text('—'), findsNWidgets(3),
+          reason: '对方账户、对方银行、流水号均降级为 —');
       expect(find.text('平安银行'), findsNothing);
     });
   });

@@ -771,6 +771,16 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
     );
   }
 
+  /// 行标题「转给-张园园-交通银行」（对齐转账记录截图）；旧数据已是
+  /// 「转给-…」整串的原样显示，没有对方户名的显示「转账」。
+  String _rowTitle(Txn t) {
+    final cp = (t.counterparty ?? '').trim();
+    if (cp.isEmpty) return '转账';
+    if (cp.startsWith('转给-')) return cp;
+    final bank = (t.counterpartyBank ?? '').trim();
+    return bank.isEmpty ? '转给-$cp' : '转给-$cp-$bank';
+  }
+
   Widget _buildRow(Txn t) {
     final expense = t.amountMinor < 0;
     return GestureDetector(
@@ -805,7 +815,7 @@ class _PixTransfersPageState extends ConsumerState<PixTransfersPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.counterparty ?? '转账',
+                    _rowTitle(t),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

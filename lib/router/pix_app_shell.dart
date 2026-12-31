@@ -53,27 +53,35 @@ class _PixAppShellState extends State<PixAppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: PixColors.pageBg,
-      body: IndexedStack(
-        index: _index,
-        children: [
-          const Stack(
-            children: [
-              PixHomePage(key: PageStorageKey('pix_home')),
-              // 首页「收支明细」入口 → 账本页（覆盖式导航）
-            ],
-          ),
-          const PixWealthPage(key: PageStorageKey('pix_wealth')),
-          const PixCreditPage(key: PageStorageKey('pix_credit')),
-          const PixLoanPage(key: PageStorageKey('pix_loan')),
-          const PixMinePage(key: PageStorageKey('pix_mine')),
-        ],
-      ),
-      bottomNavigationBar: PixTabBar(
-        labels: _labels,
-        currentIndex: _index,
-        onTap: (i) => setState(() => _index = i),
+    // 系统返回 / 侧滑：不在「首页」Tab 时先切回「首页」Tab，在首页才退出 App
+    // （2026-12-31 李赛报「点我的再返回进另一个界面」）。
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _index != 0) setState(() => _index = 0);
+      },
+      child: Scaffold(
+        backgroundColor: PixColors.pageBg,
+        body: IndexedStack(
+          index: _index,
+          children: [
+            const Stack(
+              children: [
+                PixHomePage(key: PageStorageKey('pix_home')),
+                // 首页「收支明细」入口 → 账本页（覆盖式导航）
+              ],
+            ),
+            const PixWealthPage(key: PageStorageKey('pix_wealth')),
+            const PixCreditPage(key: PageStorageKey('pix_credit')),
+            const PixLoanPage(key: PageStorageKey('pix_loan')),
+            const PixMinePage(key: PageStorageKey('pix_mine')),
+          ],
+        ),
+        bottomNavigationBar: PixTabBar(
+          labels: _labels,
+          currentIndex: _index,
+          onTap: (i) => setState(() => _index = i),
+        ),
       ),
     );
   }

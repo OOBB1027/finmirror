@@ -38,13 +38,21 @@ class AppDatabase extends _$AppDatabase {
   final bool seedDemo;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _seedSystemCategories();
+        },
+        onUpgrade: (m, from, to) async {
+          // v2：交易表加 对方银行 / 流水号 / 银联指令号（2026-12-31）。
+          if (from < 2) {
+            await m.addColumn(txnTable, txnTable.counterpartyBank);
+            await m.addColumn(txnTable, txnTable.serialNo);
+            await m.addColumn(txnTable, txnTable.unionpayNo);
+          }
         },
         beforeOpen: (details) async {
           // 完整性（data-model.md §9）

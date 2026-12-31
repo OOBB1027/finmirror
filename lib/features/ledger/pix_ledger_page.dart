@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../data/repository.dart';
-import '../../data/db/app_database.dart' show Txn, Account;
+import '../../data/db/app_database.dart' show Txn, Account, Category;
 import '../edit/edit_pin_service.dart';
 import '../edit/edit_services.dart';
 import '../../shared/widgets/demo_toast.dart';
@@ -225,6 +225,8 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 分类名从分类表取（v2 起不再把 note 当分类名）。
+    final cats = ref.watch(categoryMapProvider).value ?? const <String, Category>{};
     return Scaffold(
       backgroundColor: PixColors.pageBg,
       body: SafeArea(
@@ -241,7 +243,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildMonthHeader(),
-                      Expanded(child: _buildList()),
+                      Expanded(child: _buildList(cats)),
                     ],
                   ),
                   if (_bankPanelOpen) ...[
@@ -871,32 +873,40 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
             ],
           ),
           const SizedBox(height: 2),
-          Row(
-            children: [
-              Text(
-                '收入 ${PixFmt.thousands(sums.$1)}',
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: PixColors.textSub,
-                  height: 1.6,
-                ),
+          // 汇总金额变长（v2 全部月份合计数）或大字号时等比缩小，不溢出。
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '收入 ${PixFmt.thousands(sums.$1)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: PixColors.textSub,
+                      height: 1.6,
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Text(
+                    '支出 ${PixFmt.thousands(sums.$2)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: PixColors.textSub,
+                      height: 1.6,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 14,
+                    color: PixColors.textSub,
+                  ),
+                ],
               ),
-              const SizedBox(width: 24),
-              Text(
-                '支出 ${PixFmt.thousands(sums.$2)}',
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: PixColors.textSub,
-                  height: 1.6,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.info_outline,
-                size: 14,
-                color: PixColors.textSub,
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -904,7 +914,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
   }
 
   // ── 流水列表 ───────────────────────────────────────────
-  Widget _buildList() {
+  Widget _buildList(Map<String, Category> cats) {
     final q = _query;
     final txnsAsync = ref.watch(pixLedgerTxnsProvider(q));
     return txnsAsync.when(
@@ -934,7 +944,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
             color: PixColors.divider,
             height: 0.5,
           ),
-          itemBuilder: (_, i) => _buildRow(rows[i].$1, rows[i].$2),
+          itemBuilder: (_, i) => _buildRow(rows[i].$1, rows[i].$2, cats),
         );
       },
     );
@@ -943,13 +953,9 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
   // ── 流水行手势：点按→交易详情；双指长按→口令门禁后编辑金额 ──
   // 2026-12-22 李赛定：单指长按改为双指长按（契约 §六·补.5），
   // 避免滚动/误触时长按误入口令门禁。
-  Widget _buildRow(Txn t, Account a) {
+  Widget _buildRow(Txn t, Account a, Map<String, Category> cats) {
     final expense = t.amountMinor < 0;
     final amt = PixFmt.plain(t.amountMinor);
-    final hasBal = t.balanceAfterMinor != null;
-    final bal = hasBal
-        ? '余额 ${(t.balanceAfterMinor! / 100.0).toStringAsFixed(2)}'
-        : '';
     return TwoFingerLongPress(
       onTap: () =>
           Navigator.of(context).pushNamed('/pix-txn-detail', arguments: t.id),
@@ -967,7 +973,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _title(t),
+                    _title(t, cats),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -977,7 +983,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _sub(t, a),
+                    _sub(t, a, cats),
                     style: const TextStyle(
                       fontSize: 13,
                       color: PixColors.textSub,
@@ -1007,15 +1013,6 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
                     color: PixColors.amount,
                   ),
                 ),
-                if (hasBal)
-                  Text(
-                    bal,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: PixColors.textSub,
-                      height: 1.55,
-                    ),
-                  ),
               ],
             ),
           ],
@@ -1033,25 +1030,50 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
     invalidateData(ref);
   }
 
-  String _title(Txn t) =>
-      (t.counterparty?.isNotEmpty ?? false) ? t.counterparty! : '交易';
+  /// 行标题（对齐 07 截图 / 00-场景01 明细截图）：
+  /// 收入行 → 分类名（「工资」）；转账行 → 「转给-户名-银行」；
+  /// 支出 / 退款行 → 对方户名原样。2026-12-31 李赛定：行内不再显示余额。
+  String _title(Txn t, Map<String, Category> cats) {
+    final cp = (t.counterparty ?? '').trim();
+    if (t.direction == 'income') {
+      final name = cats[t.categoryId]?.name ?? '';
+      if (name.isNotEmpty) return name;
+      return cp.isNotEmpty ? cp : '交易';
+    }
+    if (cp.isEmpty) return '交易';
+    if (t.direction == 'transfer' && !cp.startsWith('转给-')) {
+      final bank = (t.counterpartyBank ?? '').trim();
+      return bank.isEmpty ? '转给-$cp' : '转给-$cp-$bank';
+    }
+    return cp;
+  }
 
-  String _sub(Txn t, Account a) => '${_catName(t)}（${_acctLabel(a)}）';
+  /// 副标题：「分类名(储蓄卡4468)」——半角括号，对齐截图。
+  String _sub(Txn t, Account a, Map<String, Category> cats) =>
+      '${_catName(t, cats)}(${_acctLabel(a)})';
 
+  /// 账户标签：类型 + 卡号末 4 位（如「储蓄卡4468」）。
   String _acctLabel(Account a) {
-    final masked = a.numberMasked;
-    if (masked != null && masked.isNotEmpty) return masked;
-    final type = a.type;
-    return switch (type) {
+    final typeLabel = switch (a.type) {
       'debit' => '储蓄卡',
       'credit' => '信用卡',
       'internet' => '互联网账户',
       'cash' => '现金',
       _ => '账户',
     };
+    final digits = (a.numberMasked ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.isEmpty ? typeLabel : '$typeLabel$digits';
   }
 
-  String _catName(Txn t) => (t.note?.isNotEmpty ?? false) ? t.note! : '其他';
+  /// 分类名：分类表按 categoryId 取；v1 旧演示数据没 categoryId → 退回 note；
+  /// 都没有 → 「其他」。
+  String _catName(Txn t, Map<String, Category> cats) {
+    final name = cats[t.categoryId]?.name;
+    if (name != null && name.isNotEmpty) return name;
+    final note = t.note;
+    if (note != null && note.isNotEmpty) return note;
+    return '其他';
+  }
 
   Widget _catIcon(Txn t) {
     final ic = switch (t.direction) {

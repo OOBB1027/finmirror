@@ -19,8 +19,9 @@ final _pixTxnByIdProvider = FutureProvider.family<Txn?, String>(
 /// 「我行已转出…」提示 + 支付会员条 +
 /// 字段表(收款人/收款银行+卡号+复制/付款人/付款银行/留言信息/流水号+复制/银联指令号+复制) +
 /// 底部「再转一笔」(橙描边)「微信通知收款人」(橙实心)。
-/// 收款人/收款行从 counterparty「转给-X-银行…」解析；流水号/银联指令号
-/// 按 txnId 确定性生成（演示口径，本地无真实银联报文）。
+/// 收款人 / 收款银行 / 卡号 / 流水号 / 银联指令号直接读交易表字段
+/// （counterparty / counterpartyBank / counterpartyAcct / serialNo / unionpayNo）；
+/// 旧数据「转给-X-银行」仍按 '-' 拆；没有的值显示「—」，不再按 txnId 编假号。
 class PixTransferDetailPage extends ConsumerWidget {
   const PixTransferDetailPage({super.key, required this.txnId});
   final String txnId;
@@ -175,24 +176,22 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
     final stamp =
         '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
 
-    // counterparty 解析：「转给-张园园-交通银行…」→ 收款人 + 收款行。
-    var payee = t.counterparty ?? '收款人';
-    var bank = '收款银行';
-    final parts = (t.counterparty ?? '').split('-');
-    if (parts.length >= 3) {
-      payee = parts[1];
-      bank = parts[2];
-    }
-    // 演示口径：收款卡号/流水号/银联指令号按 txnId+时间确定性生成。
-    final seed = t.id.hashCode.toUnsigned(32);
-    final payeeAcct =
-        '62226206100${(seed % 100000000).toString().padLeft(8, '0')}';
-    final serial =
-        '${d.year % 100}${two(d.month)}${two(d.day)}160000000${(seed % 1000000).toString().padLeft(6, '0')}38080526';
-    final upi = (seed.toRadixString(16) + t.id.hashCode.toString())
-        .toUpperCase()
-        .padRight(20, '0')
-        .substring(0, 20);
+    // v2 起交易表直接存对方户名 / 对方银行 / 对方账户 / 流水号 / 银联指令号；
+    // 旧数据（v1）的「转给-X-银行」整串仍按 '-' 拆兜底。没有就显示「—」。
+    final cp = (t.counterparty ?? '').trim();
+    final parts = cp.split('-');
+    final legacy = parts.length >= 3;
+    final payee = legacy ? parts[1] : (cp.isEmpty ? '收款人' : cp);
+    final bankRaw = (t.counterpartyBank ?? '').trim();
+    final bank = bankRaw.isNotEmpty
+        ? bankRaw
+        : (legacy && parts[2].trim().isNotEmpty ? parts[2].trim() : '收款银行');
+    final acctRaw = (t.counterpartyAcct ?? '').trim();
+    final payeeAcct = acctRaw.isEmpty ? '—' : acctRaw;
+    final serialRaw = (t.serialNo ?? '').trim();
+    final serial = serialRaw.isEmpty ? '—' : serialRaw;
+    final upiRaw = (t.unionpayNo ?? '').trim();
+    final upi = upiRaw.isEmpty ? '—' : upiRaw;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
