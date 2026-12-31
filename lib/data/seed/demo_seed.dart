@@ -1,4 +1,4 @@
-/// 内置演示数据（v3，2027-01-01）：按李赛给的平安银行流水 CSV 重排。
+/// 内置演示数据（v4，2027-01-01）：按李赛给的平安银行流水 CSV 重排。
 ///
 /// - 工资 24 笔（2025-01 ~ 2026-12，每月 12 号，合计 403,930.00）：金额按
 ///   `平安银行流水_2025-2026.csv`；CSV 没时间 → 统一 20:00（11-12 保留截图真
@@ -13,15 +13,15 @@
 /// - 真实消费 11 笔（含 1 笔退款，来自 `00-场景01` 明细截图）；
 /// - 居家消费（另编，10 个日常分类）：李赛 2026-12-31 定「真实的消费可以进明细，
 ///   还要编造这类明细，不能出现电影、游戏」——不含娱乐/电影/游戏任何消费；
-/// - 账户「平安储蓄卡」余额 1,020.78（102078 分）——李赛 2027-01-01 定
-///   「我的资产改成 1020.78，财富卡片以及其它地方都要统一」；
+/// - 账户「平安储蓄卡」余额 283.54（28354 分）——李赛 2027-01-01 定
+///   「我的资产金额改为 283.54」（此前 v3 是 1,020.78）；
 /// - 不再写逐笔余额（txn 表 balanceAfterMinor 全为空）：李赛 2026-12-31 定
 ///   「都不显示余额，也不要有余额这个字段」——库列保留给导入/编辑逻辑用；
 /// - 截图/CSV 没有的流水号 / 银联指令号 / 对方卡号按固定规则编（同一结构位数）：
 ///   李赛 2026-12-31 定「编吧」；有截图真值的原样保留；
 /// - 演示库写入时预置编辑口令（只存盐 + 哈希，不存明文；李赛 2027-01-01 定
 ///   「编辑的口令改为1027」）；用户自己的库不动；
-/// - 版本 3：旧的 v1/v2 演示库（只有演示账户 + demo- 开头流水）启动时自动清掉
+/// - 版本 4：旧的 v1/v2/v3 演示库（只有演示账户 + demo- 开头流水）启动时自动清掉
 ///   换新；只要有一条不是 demo- 开头的流水（用户自己记的账），就什么都不动。
 library;
 
@@ -33,15 +33,15 @@ import '../db/app_database.dart';
 
 /// 种子版本标记（写入 app_settings）。版本号变化才会重新考虑补种 / 换数据。
 const String demoSeedSettingKey = 'demo_seed_version';
-const String demoSeedVersion = '3';
+const String demoSeedVersion = '4';
 
 const String demoAccountId = 'acct-demo-pingan';
 const String demoAccountName = '平安储蓄卡';
 const String demoAccountNumberMasked = '**** 4468';
 const String demoAccountInstitution = '平安银行';
 
-/// 账户余额（分）：1,020.78。李赛 2027-01-01 定「我的资产改成 1020.78」。
-const int demoAccountBalanceMinor = 102078;
+/// 账户余额（分）：283.54。李赛 2027-01-01 定「我的资产金额改为 283.54」。
+const int demoAccountBalanceMinor = 28354;
 
 /// 演示库预置的编辑口令（只存盐 + 哈希，与 EditPinKeys 同名键）。
 /// 与 lib/features/edit/edit_pin_service.dart 的 EditPinKeys 保持一致；
@@ -579,7 +579,7 @@ String _directionLabel(String direction) => switch (direction) {
   _ => '消费',
 };
 
-/// 空库 / 旧演示库时写入 v3 演示数据；有用户自己的流水则不动，只记标记。
+/// 空库 / 旧演示库时写入 v4 演示数据；有用户自己的流水则不动，只记标记。
 ///
 /// 由 [AppDatabase] 的 beforeOpen 调用（仅正式库，测试库默认不调用）。
 Future<void> seedDemoDataIfNeeded(AppDatabase db) async {

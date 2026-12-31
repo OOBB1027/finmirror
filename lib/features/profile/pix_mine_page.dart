@@ -172,7 +172,7 @@ class PixMinePage extends ConsumerWidget {
 
   // ── 金融账户卡 ─────────────────────────────────────────
   Widget _financeCard(BuildContext context, int totalAssetsMinor) {
-    // 千分位，与总览 / 财富 / 总资产页统一（如 1,020.78）。
+    // 千分位，与总览 / 财富 / 总资产页统一（如 283.54）。
     final total = PixFmtPlain.thousandsNum(totalAssetsMinor);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: PixGrid.cardMarginH),

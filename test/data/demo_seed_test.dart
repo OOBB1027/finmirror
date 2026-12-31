@@ -1,7 +1,7 @@
-// 内置演示数据 v3（2027-01-01）：按李赛给的平安银行流水 CSV 重排。
+// 内置演示数据 v4（2027-01-01）：按李赛给的平安银行流水 CSV 重排。
 // - 工资 24 笔全在每月 12 号、金额按 CSV；报销 4 笔按 CSV；
 // - 转账 50 笔只转给张园园（2026 按 CSV 14 笔、2025 按 CSV 12 笔、2024/2023 各补 12 笔）；
-// - 余额 1,020.78；演示库预置编辑口令用 EditPinService 校验。
+// - 余额 283.54；演示库预置编辑口令用 EditPinService 校验。
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +18,7 @@ int _year(Txn t) => DateTime.fromMillisecondsSinceEpoch(t.occurredAt).year;
 int _day(Txn t) => DateTime.fromMillisecondsSinceEpoch(t.occurredAt).day;
 
 void main() {
-  group('内置演示数据种子 v3', () {
+  group('内置演示数据种子 v4', () {
     late AppDatabase db;
 
     setUp(() {
@@ -27,7 +27,7 @@ void main() {
 
     tearDown(() => db.close());
 
-    test('空库首次打开：余额 1,020.78，工资 24 + 报销 4 + 转账 50 + 真实消费 11 + 居家消费 134',
+    test('空库首次打开：余额 283.54，工资 24 + 报销 4 + 转账 50 + 真实消费 11 + 居家消费 134',
         () async {
       final accounts = await db.accountDao.listAll();
       expect(accounts.length, 1);
@@ -36,9 +36,9 @@ void main() {
       expect(acct.name, '平安储蓄卡');
       expect(acct.type, 'debit');
       expect(acct.currency, 'CNY');
-      // 李赛 2027-01-01：我的资产改成 1020.78。
-      expect(acct.balanceMinor, 102078);
-      expect(demoAccountBalanceMinor, 102078);
+      // 李赛 2027-01-01：我的资产金额改为 283.54。
+      expect(acct.balanceMinor, 28354);
+      expect(demoAccountBalanceMinor, 28354);
 
       final txns = await db.txnDao.allActive();
       expect(txns.length, 223);
@@ -296,7 +296,7 @@ void main() {
 
       // 种子标记已写入
       expect(await db.settingsDao.get(demoSeedSettingKey), demoSeedVersion);
-      expect(demoSeedVersion, '3');
+      expect(demoSeedVersion, '4');
 
       // 演示库预置编辑口令：只存盐 + 哈希，EditPinService 校验通过
       final svc = EditPinService(FmRepository(db));
@@ -327,7 +327,7 @@ void main() {
       expect((await db.accountDao.listAll()).length, 1);
     });
 
-    test('仓储层可见：默认筛选取到全部演示流水，总资产 = 1,020.78', () async {
+    test('仓储层可见：默认筛选取到全部演示流水，总资产 = 283.54', () async {
       final repo = FmRepository(db);
       final rows = await repo.transactions(const TxnFilter(limit: 300));
       expect(rows.length, 223);
@@ -335,7 +335,7 @@ void main() {
       expect(rows.first.amountMinor, 272538);
       expect(rows.first.direction, 'income');
       final summary = await repo.assetSummary();
-      expect(summary.totalAssetsMinor, 102078);
+      expect(summary.totalAssetsMinor, 28354);
       // 转账筛选：50 笔全是张园园
       final transfers =
           await repo.transactions(const TxnFilter(direction: 'transfer', limit: 300));
@@ -352,7 +352,7 @@ void main() {
     });
   });
 
-  test('v2 演示库（181 笔 demo- 流水 + 演示账户）升级时换成 v3 数据', () async {
+  test('v3 演示库（223 笔 demo- 流水 + 演示账户、旧余额 1,020.78）升级时换成 v4 数据', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     const now = 1780000000000;
@@ -361,7 +361,7 @@ void main() {
         id: demoAccountId,
         name: '平安储蓄卡',
         type: 'debit',
-        balanceMinor: const Value(556629),
+        balanceMinor: const Value(102078),
         createdAt: now,
         updatedAt: now,
       ),
@@ -377,13 +377,13 @@ void main() {
           counterparty: const Value('午餐外卖'),
           note: const Value('餐饮'),
           source: 'import',
-          fingerprint: 'fp-v2-$i',
+          fingerprint: 'fp-old-$i',
           createdAt: now,
           updatedAt: now,
         ),
       );
     }
-    await db.settingsDao.set(demoSeedSettingKey, '2', now);
+    await db.settingsDao.set(demoSeedSettingKey, '3', now);
 
     await seedDemoDataIfNeeded(db);
 
@@ -393,8 +393,8 @@ void main() {
         reason: '旧演示的 demo-tXXXX 编号应全部清掉');
     expect(txns.any((t) => t.counterparty == '午餐外卖'), isFalse);
     final acct = (await db.accountDao.listAll()).single;
-    expect(acct.balanceMinor, 102078);
-    expect(await db.settingsDao.get(demoSeedSettingKey), '3');
+    expect(acct.balanceMinor, 28354);
+    expect(await db.settingsDao.get(demoSeedSettingKey), '4');
     // 旧库没有编辑口令 → 升级后预置
     expect(await EditPinService(FmRepository(db)).verify('1027'), isTrue);
   });

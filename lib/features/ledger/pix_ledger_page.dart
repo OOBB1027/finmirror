@@ -55,6 +55,9 @@ final pixLedgerTxnsProvider = FutureProvider.autoDispose
 /// r2 P2-3（评审 r1 遗留）：原先汇总缺省固定过滤到本月而列表缺省不带时间
 /// 过滤，出现「本月 收入¥0.00/支出¥0.00 + 列表列全部月份」的误导组合。
 /// 现口径：汇总跟随列表实际范围（含方向/账户/分类/金额区间全部条件）。
+/// 2027-01-01 李赛：账本默认时间范围改成「最近一年」（近 12 个月，到此刻），
+/// 合计与列表同一查询，因此默认显示的就是最近一年的总收入/总支出；
+/// 时间面板里的「全部」可切回全量。
 final pixLedgerSumsProvider = FutureProvider.autoDispose
     .family<(int, int), PixLedgerQuery>((ref, q) async {
       final rows = await ref.watch(pixLedgerTxnsProvider(q).future);
@@ -155,11 +158,18 @@ enum _LedgerChip { all, income, refund, repayment, shopping, food }
 
 class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
   _LedgerChip _chip = _LedgerChip.all;
-  // 缺省不带时间过滤 → 标题如实写「全部」；写「本月」会与列表实际范围矛盾
-  // （r2 P2-3）。选时间预设后由 _applyPreset 改写。
-  String _monthLabel = '全部';
-  DateTimeRange? _range;
+  // 缺省「最近一年」（近 12 个月，到此刻）：李赛 2027-01-01 定「总收入和总支出
+  // 金额默认显示最近一年的」；时间面板「全部」可切回全量。标题如实写当前范围。
+  String _monthLabel = '最近一年';
+  DateTimeRange? _range = _recentYearRange(DateTime.now());
   bool _panelOpen = false;
+
+  /// 「最近一年」口径：与转账页一致——从去年今天 00:00 到此刻（查询把 end
+  /// 展开到当天 23:59:59.999）。2027-01-01 当天即 2026-01-01 ~ 2027-01-01。
+  static DateTimeRange _recentYearRange(DateTime now) => DateTimeRange(
+    start: DateTime(now.year - 1, now.month, now.day),
+    end: now,
+  );
 
   // 银行卡▾ 下拉（08 截图）：'all' | 'debit' | 账户id | 'manual'。
   bool _bankPanelOpen = false;
@@ -1148,6 +1158,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
             spacing: 12,
             runSpacing: 12,
             children: [
+              pill('全部', onTap: () => _applyPreset('全部')),
               pill('上月', onTap: () => _applyPreset('上月')),
               pill('最近3个月', onTap: () => _applyPreset('最近3个月')),
               pill('最近半年', onTap: () => _applyPreset('最近半年')),
@@ -1234,6 +1245,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
     final now = DateTime.now();
     setState(() {
       _range = switch (label) {
+        '全部' => null,
         '上月' => DateTimeRange(
           start: DateTime(now.year, now.month - 1, 1),
           end: DateTime(now.year, now.month, 0),
@@ -1246,10 +1258,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
           start: DateTime(now.year, now.month - 5, 1),
           end: DateTime(now.year, now.month + 1, 0),
         ),
-        '最近一年' => DateTimeRange(
-          start: DateTime(now.year - 1, now.month + 1, 1),
-          end: DateTime(now.year, now.month + 1, 0),
-        ),
+        '最近一年' => _recentYearRange(now),
         _ => _range,
       };
       _monthLabel = label;
