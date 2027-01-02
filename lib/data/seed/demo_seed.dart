@@ -1,9 +1,11 @@
-/// 内置演示数据（v6，2027-01-02）：按李赛给的平安银行近一年支出明细整进来。
+/// 内置演示数据（v7，2027-01-02）：按李赛给的平安银行近一年支出明细整进来。
 ///
-/// - 工资 24 笔（2025-01 ~ 2026-12，每月 12 号，合计 403,930.00）：金额按
-///   `平安银行流水_2025-2026.csv`；CSV 没时间 → 统一 20:00（11-12 保留截图真
-///   时间 20:34:20 与真流水号）；李赛 2027-01-01 定「工资每月 12 号到账，
-///   不要有其它日期，金额不要按截图来，按照 CSV 来」；
+/// - 工资 25 笔（2025-01 ~ 2026-12，合计 406,330.00）：24 笔月薪按
+///   `平安银行流水_2025-2026.csv`（每月 12 号；CSV 没时间 → 统一 20:00，11-12
+///   保留截图真时间 20:34:20 与真流水号；李赛 2027-01-01 定「工资每月 12 号
+///   到账，不要有其它日期，金额不要按截图来，按照 CSV 来」）；另 1 笔为李赛
+///   2027-01-02 发来平安银行交易详情截图「补充一笔」：2026-11-13 17:06:25
+///   +2,400.00 工资（真时间、真流水号）；
 /// - 报销 4 笔（2026-05/06/11/12 的 15 号，合计 13,285.49）：CSV 里的报销收入，
 ///   分类「报销」（演示自定义分类 demo_cat_reimburse）；
 /// - 转账 50 笔，全部只转给张园园（2026 按 CSV 14 笔、2025 按 CSV 12 笔、
@@ -33,7 +35,7 @@
 ///   李赛 2026-12-31 定「编吧」；有截图真值的原样保留；
 /// - 演示库写入时预置编辑口令（只存盐 + 哈希，不存明文；李赛 2027-01-01 定
 ///   「编辑的口令改为1027」）；用户自己的库不动；
-/// - 版本 6：旧的 v1~v5 演示库（只有演示账户 + demo- 开头流水）启动时自动清掉
+/// - 版本 7：旧的 v1~v6 演示库（只有演示账户 + demo- 开头流水）启动时自动清掉
 ///   换新；只要有一条不是 demo- 开头的流水（用户自己记的账），就什么都不动。
 library;
 
@@ -45,7 +47,7 @@ import '../db/app_database.dart';
 
 /// 种子版本标记（写入 app_settings）。版本号变化才会重新考虑补种 / 换数据。
 const String demoSeedSettingKey = 'demo_seed_version';
-const String demoSeedVersion = '6';
+const String demoSeedVersion = '7';
 
 const String demoAccountId = 'acct-demo-pingan';
 const String demoAccountName = '平安储蓄卡';
@@ -198,9 +200,10 @@ String _fabUpi(int seed) => '601${demoFakeDigits(seed, 18)}';
 /// 对方卡号掩码（卡号本身截图未给，按统一格式编）。
 String _fabAcct(int seed) => '1102 **** **** ${demoFakeDigits(seed, 4)}';
 
-// ── 工资 24 笔（CSV，收入，分类「工资」，全部每月 12 号）───────────
-// CSV 时间为空 → 统一 20:00；2026-11-12 保留截图真时间 20:34:20（金额按 CSV
-// 改 16,160.00，原截图 16,050.50 作废）。
+// ── 工资 25 笔（24 笔 CSV 月薪 + 1 笔截图补充，收入，分类「工资」）──
+// CSV 时间为空 → 每月 12 号统一 20:00；2026-11-12 20:34:20 保留截图真时间
+//（金额按 CSV 改 16,160.00，原截图 16,050.50 作废）；2027-01-02 李赛发来平安
+// 银行交易详情截图「补充一笔」：2026-11-13 17:06:25 +2,400.00 工资。
 
 const String _salaryCounterparty = '智新控制系统有限公司';
 const String _salaryCounterpartyAcct = '1500 **** **** 4307';
@@ -231,11 +234,15 @@ const List<(String, int)> _salaryRows = [
   ('2026-10-12 20:00', 1637000),
   ('2026-11-12 20:34:20', 1616000),
   ('2026-12-12 20:00', 1580000),
+  // 2027-01-02 李赛截图「补充一笔」：2026-11-13 17:06:25 +2,400.00 工资。
+  ('2026-11-13 17:06:25', 240000),
 ];
 
-/// 2026-11-12 20:34 那笔（截图有秒 :20、有流水号真值）。
-const String _salaryRealSerialTime = '2026-11-12 20:34:20';
-const String _salaryRealSerial = '8720802611126608776434';
+/// 截图里给了真流水号的两笔（其余按 `_fabBankSerial` 编）。
+const Map<String, String> _salaryRealSerials = {
+  '2026-11-12 20:34:20': '8720802611126608776434',
+  '2026-11-13 17:06:25': '8720802611136616312734',
+};
 
 final List<DemoTxnSeed> demoSalaryTransactions = [
   for (var i = 0; i < _salaryRows.length; i++)
@@ -247,9 +254,8 @@ final List<DemoTxnSeed> demoSalaryTransactions = [
       counterparty: _salaryCounterparty,
       counterpartyAcct: _salaryCounterpartyAcct,
       counterpartyBank: _salaryCounterpartyBank,
-      serialNo: _salaryRows[i].$1 == _salaryRealSerialTime
-          ? _salaryRealSerial
-          : _fabBankSerial(_salaryRows[i].$1, 101 + i),
+      serialNo: _salaryRealSerials[_salaryRows[i].$1] ??
+          _fabBankSerial(_salaryRows[i].$1, 101 + i),
     ),
 ];
 
@@ -1079,7 +1085,7 @@ List<DemoTxnSeed> _buildHouseholdTransactions() {
 final List<DemoTxnSeed> demoFabricatedTransactions =
     _buildHouseholdTransactions();
 
-/// 全量演示流水：工资 24 + 报销 4 + 转账 50 + 真实消费 11 + 2026 真实支出 476
+/// 全量演示流水：工资 25 + 报销 4 + 转账 50 + 真实消费 11 + 2026 真实支出 476
 /// + 居家消费（编，2025 下半年 48）。
 final List<DemoTxnSeed> demoTransactions = [
   ...demoSalaryTransactions,
@@ -1098,7 +1104,7 @@ String _directionLabel(String direction) => switch (direction) {
   _ => '消费',
 };
 
-/// 空库 / 旧演示库时写入 v6 演示数据；有用户自己的流水则不动，只记标记。
+/// 空库 / 旧演示库时写入 v7 演示数据；有用户自己的流水则不动，只记标记。
 ///
 /// 由 [AppDatabase] 的 beforeOpen 调用（仅正式库，测试库默认不调用）。
 Future<void> seedDemoDataIfNeeded(AppDatabase db) async {
