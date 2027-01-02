@@ -60,6 +60,9 @@ void main() {
       expect(applyDirectionSign(3560, 'expense'), -3560);
       expect(applyDirectionSign(-3560, 'income'), 3560);
       expect(applyDirectionSign(-3560, 'transfer'), -3560);
+      // v5 新方向 repay（真实还款）：与转账同属恒出款。
+      expect(applyDirectionSign(3560, 'repay'), -3560);
+      expect(applyDirectionSign(-3560, 'repay'), -3560);
     });
   });
 

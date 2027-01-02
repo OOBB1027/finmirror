@@ -1,7 +1,8 @@
 // 2026-12-31 李赛反馈回归（R1）：
 // 1) 首页→我的→系统返回，不再露出旧版三 Tab 首页（栈里只有 PixAppShell 一条）；
 // 2) 转账记录只有「转给-户名-银行」，没有「转给家人」；
-// 3) 账本明细用 v3 真实数据（2027-01-01 换 CSV 口径）：工资/报销/转账/居家消费，无余额、无聚餐/电影/游戏；
+// 3) 账本明细用真实数据（v5，2027-01-02 整进银行近一年支出明细）：无余额、
+//    无聚餐/电影/游戏；
 // 4) 交易详情、转账详情字段完整（对方户名/账户/银行/流水号/银联指令号），不显示余额。
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -111,19 +112,18 @@ void main() {
     });
   });
 
-  group('v3 真实数据显示', () {
-    testWidgets('账本明细：转给-张园园-交通银行 / 工资 / 报销 / 无余额 / 无旧场景', (tester) async {
+  group('v5 真实数据显示', () {
+    testWidgets('账本明细：银行支出明细行显示对方户名 + 分类；无余额 / 无旧场景', (tester) async {
       _phone(tester);
       final db = _seeded();
       addTearDown(db.close);
       await _pumpPage(tester, const PixLedgerPage(), db);
 
-      // 最新是 12-15 15:00 报销；同屏还有 12-12 工资、12-11 17:56 转给张园园。
-      expect(find.text('报销'), findsWidgets);
-      expect(find.text('转给-张园园-交通银行'), findsWidgets);
-      expect(find.text('转给他人(储蓄卡4468)'), findsWidgets);
-      expect(find.text('工资'), findsWidgets);
-      expect(find.text('工资(储蓄卡4468)'), findsWidgets);
+      // 默认最近一年、时间倒序：最顶是 2027-01-02 15:00 国网湖北电力 -200.00
+      //（充值缴费）和 07:30 森美居京东自营旗舰店 -38.68（网络购物）。
+      expect(find.text('财付通支付科技有限公司-国网湖北省电力有限公司'), findsOneWidget);
+      expect(find.text('充值缴费(储蓄卡4468)'), findsWidgets);
+      expect(find.text('网络购物(储蓄卡4468)'), findsWidgets);
       // 李赛定：行内不显示余额；旧场景统统不出现。
       expect(find.textContaining('余额'), findsNothing);
       for (final bad in ['聚餐', '电影', '游戏', '转给家人']) {
@@ -131,23 +131,18 @@ void main() {
       }
     });
 
-    testWidgets('账本明细：居家消费行按对方户名显示（京东/牛肉面）', (tester) async {
+    testWidgets('账本明细：「退款」chip 能看到真实退款行（兰州牛肉拉面）', (tester) async {
       _phone(tester);
       final db = _seeded();
       addTearDown(db.close);
       await _pumpPage(tester, const PixLedgerPage(), db);
 
-      // 12-07 的牛肉面/商场消费在首屏下方：滚到牛肉面和退款行都出现为止
-      //（v3 加了居家消费，行数多了，两条同分钟行可能分处视口上下）。
-      final list = find.byType(ListView).first;
-      for (var i = 0;
-          i < 20 &&
-              (find.textContaining('兰州牛肉拉面').evaluate().isEmpty ||
-                  find.textContaining('退款-').evaluate().isEmpty);
-          i++) {
-        await tester.drag(list, const Offset(0, -300));
-        await tester.pump();
-      }
+      await tester.ensureVisible(find.text('退款'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('退款'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('没有合法数据'), findsNothing);
       expect(find.textContaining('兰州牛肉拉面'), findsWidgets);
       // 真实退款行：标题前缀「退款-」。
       expect(find.textContaining('退款-'), findsWidgets);

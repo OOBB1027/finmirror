@@ -4,9 +4,12 @@
 //    可用余额数字旁没有箭头、不能点击（点了不再跳「转账记录」）；
 // 2) 转账详情金额旁没有「编辑」；转账记录默认「全部」，按年能选 2023~2026，
 //    选 2023 能翻到 2023 年 1 月（每月 12 号 1 笔）；
-// 3) 收支账本「还款」为空（不显示转账）；「收入」合计按 CSV = ¥417,215.49；
-//    默认时间范围「最近一年」，合计默认只算最近一年（2027-01-01 当天即 2026 全年）。
+// 3) 收支账本「还款」只查真实还款（repay），不显示转账；「收入」合计按 CSV
+//    = ¥417,215.49；默认时间范围「最近一年」，合计默认只算最近一年。
 // 2027-01-01 追加：资产金额改为 283.54；账本默认「最近一年」，时间面板加「全部」。
+// 2027-01-02 追加（v5）：李赛给的近一年银行支出明细整进演示数据 →
+//    最近一年 支出 ¥321,331.13、全量支出 ¥889,238.25；「还款」chip = 6 笔
+//    真实还款 ¥3,554.85（不再为空）。
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -261,21 +264,21 @@ void main() {
   });
 
   group('收支账本', () {
-    testWidgets('默认「最近一年」：合计只算近 12 个月；切「全部」看全量；「还款」为空', (tester) async {
+    testWidgets('默认「最近一年」：合计只算近 12 个月；切「全部」看全量；「还款」有 6 笔真实还款', (tester) async {
       _phone(tester);
       final db = _seeded();
       addTearDown(db.close);
       await _pumpPage(tester, const PixLedgerPage(), db);
 
       // 2027-01-01 李赛：总收入和总支出默认显示最近一年。默认时间范围 =
-      // 最近一年（近 12 个月）；今天 2027-01-01 → 2026-01-01 ~ 2027-01-01，
-      // 即 2026 全年：收入 215,537.95（工资+报销 215,525.49 + 退款 12.46）、
-      // 支出 181,434.20。全量（2025+2026）数字不在默认页面上。
+      // 最近一年（近 12 个月）；今天 2027-01-02 → 2026-01-02 ~ 2027-01-02，
+      // 正好是银行明细区间：收入 215,537.95（工资+报销 215,525.49 + 退款
+      // 12.46）、支出 321,331.13（银行支出明细 506 行）。
       expect(find.text('最近一年'), findsOneWidget);
       expect(find.text('收入 ¥215,537.95'), findsOneWidget);
-      expect(find.text('支出 ¥181,434.20'), findsOneWidget);
+      expect(find.text('支出 ¥321,331.13'), findsOneWidget);
       expect(find.textContaining('417,215.49'), findsNothing);
-      expect(find.textContaining('749,341.32'), findsNothing);
+      expect(find.textContaining('889,238.25'), findsNothing);
 
       // 筛「收入」：只算最近一年 = 215,525.49（工资 + 报销；不含退款 12.46、
       // 不含转账）。
@@ -286,7 +289,7 @@ void main() {
       expect(find.text('报销'), findsWidgets);
       expect(find.text('转给-张园园-交通银行'), findsNothing);
 
-      // 打开时间面板 → 点「全部」：回到全量（2025+2026），收入 417,215.49
+      // 打开时间面板 → 点「全部」：回到全量（2023~2027），收入 417,215.49
       //（此时 chip 还是「收入」，支出 0）。
       await tester.tap(find.text('最近一年'));
       await tester.pumpAndSettle();
@@ -295,11 +298,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('收入 ¥417,215.49'), findsOneWidget);
 
-      // 切回「全部」chip：全量收入 417,227.95（含退款 12.46）/ 支出 749,341.32。
+      // 切回「全部」chip：全量收入 417,227.95（含退款 12.46）/ 支出 889,238.25
+      //（银行支出 321,331.13 + 2023~2025 张园园转账 564,950 + 2025 居家 2,957.12）。
       await tester.tap(find.text('全部').first); // chips 里的「全部」
       await tester.pumpAndSettle();
       expect(find.text('收入 ¥417,227.95'), findsOneWidget);
-      expect(find.text('支出 ¥749,341.32'), findsOneWidget);
+      expect(find.text('支出 ¥889,238.25'), findsOneWidget);
 
       // 时间面板 → 「最近一年」：回到最近一年口径。
       await tester.tap(find.text('全部').last); // 汇总标题上的「全部」
@@ -308,16 +312,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('最近一年'), findsOneWidget);
       expect(find.text('收入 ¥215,537.95'), findsOneWidget);
-      expect(find.text('支出 ¥181,434.20'), findsOneWidget);
+      expect(find.text('支出 ¥321,331.13'), findsOneWidget);
 
-      // 筛「还款」：空列表（之前错误地显示了转账记录）。
+      // 筛「还款」：6 笔真实还款（支付宝还款 / 信贷待还款 / 抖音月付），
+      // 支出 ¥3,554.85，列表照常显示，不再空、也不含转账记录。
       await tester.ensureVisible(find.text('还款'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('还款'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('没有合法数据'), findsOneWidget);
+      expect(find.textContaining('没有合法数据'), findsNothing);
       expect(find.text('转给-张园园-交通银行'), findsNothing);
       expect(find.textContaining('收入 ¥0.00'), findsOneWidget);
+      expect(find.textContaining('支出 ¥3,554.85'), findsOneWidget);
+      expect(find.text('还款(储蓄卡4468)'), findsWidgets);
     });
 
     testWidgets('「餐饮」「网购」chip 能筛到演示分类的日常消费（自审整改 R1）', (tester) async {

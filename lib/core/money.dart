@@ -126,6 +126,9 @@ int applyDirectionSign(int amountMinor, String direction) {
       // 编辑表单加载用 abs() 显示正数、方向仍选「转账」，保存回来必须重新判负，
       // 否则符号翻转、余额链反向平移（r2 P1 根因）。
       return -amountMinor.abs();
+    case 'repay':
+      // v5 起演示数据有真实「还款」方向（6 笔）：同支出侧，恒为出款。
+      return -amountMinor.abs();
     default:
       return amountMinor;
   }

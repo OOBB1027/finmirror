@@ -260,6 +260,7 @@ class _EditTxnPageState extends ConsumerState<EditTxnPage> {
       ('income', '收入'),
       ('transfer', '转账'),
       ('refund', '退款'),
+      ('repay', '还款'),
     ];
     return Wrap(
       spacing: 8,

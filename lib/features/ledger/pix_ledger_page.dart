@@ -12,8 +12,9 @@ import '../../theme/pix_tokens.dart';
 
 /// 像素级账本数据源：按方向 + 自定义时间范围 + 账户/来源/分类/金额区间取流水，
 /// 并带账户名。仓储层只支持到「方向/时间/账户/分类」，其余（来源、金额区间、
-/// 外币、对方关键字、账户类型）在 Dart 侧过滤（演示库 15 行，limit 300 内安全；
-/// 流水量增大后应下推到 SQL——见 fix-r1.md 待确认项）。
+/// 外币、对方关键字、账户类型）在 Dart 侧过滤。演示库 v5 有 619 笔（最近一年
+/// 500+ 笔），limit 放到 100000 保证「最近一年」「全部」都不会被截断；
+/// 流水量再增大后应下推到 SQL——见 fix-r1.md 待确认项）。
 final pixLedgerTxnsProvider = FutureProvider.autoDispose
     .family<List<(Txn, Account)>, PixLedgerQuery>((ref, q) async {
       final repo = ref.watch(repositoryProvider);
@@ -23,7 +24,7 @@ final pixLedgerTxnsProvider = FutureProvider.autoDispose
         toMs: q.toMs,
         accountId: q.accountId,
         categoryIds: q.categoryIds,
-        limit: 300,
+        limit: 100000,
       );
       final txns = await repo.transactions(filter);
       final accounts = await repo.accounts(includeArchived: true);
@@ -198,8 +199,10 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
       _LedgerChip.all => (null, const <String>{}),
       _LedgerChip.income => ('income', const <String>{}),
       _LedgerChip.refund => ('refund', const <String>{}),
-      // 「还款」= 真实还款方向 repay：库里没有还款流水 → 空列表（李赛 2027-01-01：
-      // 「还款怎么显示的是转账记录，这个不应该有内容」；之前退化成 transfer）。
+      // 「还款」= 真实还款方向 repay（李赛 2027-01-01：「还款怎么显示的是转账
+      // 记录，这个不应该有内容」；之前退化成 transfer）。v5 起有 6 笔真实还款
+      // （支付宝还款 / 信贷待还款 / 抖音月付），只查 direction = 'repay'，
+      // 不会再把转账记录混进来。
       _LedgerChip.repayment => ('repay', const <String>{}),
       // 网购/餐饮 chips 映射到真实分类 id（DB category 表）。
       // 自审整改 R1：演示库的日常消费用的是演示分类（demo_cat_online /
@@ -1098,6 +1101,7 @@ class _PixLedgerPageState extends ConsumerState<PixLedgerPage> {
       'income' => Icons.receipt_long_outlined,
       'refund' => Icons.assignment_return_outlined,
       'transfer' => Icons.swap_horiz,
+      'repay' => Icons.credit_score_outlined,
       _ => Icons.shopping_bag_outlined,
     };
     return Icon(ic, size: 20, color: PixColors.textMain);

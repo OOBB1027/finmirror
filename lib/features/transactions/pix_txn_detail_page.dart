@@ -448,6 +448,7 @@ class _PixTxnDetailPageState extends ConsumerState<PixTxnDetailPage> {
       'income' => Icons.receipt_long_outlined,
       'refund' => Icons.assignment_return_outlined,
       'transfer' => Icons.swap_horiz,
+      'repay' => Icons.credit_score_outlined,
       _ => Icons.shopping_bag_outlined,
     };
     return Icon(ic, size: 22, color: PixColors.textSub);
