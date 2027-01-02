@@ -1,8 +1,9 @@
-// 内置演示数据 v5（2027-01-02）：按李赛给的平安银行近一年支出明细整进。
+// 内置演示数据 v6（2027-01-02）：按李赛给的平安银行近一年支出明细整进。
 // - 工资 24 笔全在每月 12 号、金额按 CSV；报销 4 笔按 CSV；
 // - 转账 50 笔只转给张园园（2026 按 CSV 14 笔、2025 按 CSV 12 笔、2024/2023 各补 12 笔）；
-// - 2026 年真实支出 482 笔（银行明细 506 行去掉 14 笔张园园 + 10 笔截图消费），
-//   其中 6 笔还款 direction=repay；居家消费（编）只留 2025-06~2025-12 共 48 笔；
+// - 2026 年真实支出 476 笔（银行明细 506 行去掉 14 笔张园园 + 10 笔截图消费
+//   + 6 笔李赛自转〔v6 李赛定删：建行 4 + 招行 2〕），其中 6 笔还款 direction=repay；
+//   居家消费（编）只留 2025-06~2025-12 共 48 笔；
 // - 余额 283.54；演示库预置编辑口令用 EditPinService 校验。
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -20,7 +21,7 @@ int _year(Txn t) => DateTime.fromMillisecondsSinceEpoch(t.occurredAt).year;
 int _day(Txn t) => DateTime.fromMillisecondsSinceEpoch(t.occurredAt).day;
 
 void main() {
-  group('内置演示数据种子 v5', () {
+  group('内置演示数据种子 v6', () {
     late AppDatabase db;
 
     setUp(() {
@@ -29,7 +30,7 @@ void main() {
 
     tearDown(() => db.close());
 
-    test('空库首次打开：余额 283.54，工资 24 + 报销 4 + 转账 50 + 真实消费 11 + 2026 银行支出 482 + 2025 居家 48',
+    test('空库首次打开：余额 283.54，工资 24 + 报销 4 + 转账 50 + 真实消费 11 + 2026 银行支出 476 + 2025 居家 48',
         () async {
       final accounts = await db.accountDao.listAll();
       expect(accounts.length, 1);
@@ -43,7 +44,7 @@ void main() {
       expect(demoAccountBalanceMinor, 28354);
 
       final txns = await db.txnDao.allActive();
-      expect(txns.length, 619);
+      expect(txns.length, 613);
       expect(txns.length, demoTransactions.length);
       expect(txns.length, lessThan(100000), reason: '账本一次取 10 万条，种子总量要小于它');
       expect(txns.every((t) => t.id.startsWith('demo-')), isTrue);
@@ -107,12 +108,12 @@ void main() {
           isTrue);
       expect(transfers.every((t) => t.categoryId == demoCatTransfer), isTrue);
       expect(transfers.every((t) => t.amountMinor < 0), isTrue);
-      // 转账方向 50 笔全是张园园，没有「李赛」方向的转账（李赛那 6 笔自转在
-      // 2026 银行支出明细里，direction=expense，不进转账页）。
-      expect(transfers.any((t) => (t.counterparty ?? '').contains('李赛')), isFalse);
+      // 李赛 2027-01-02 定：「把跟李赛的建设银行、招商银行、工商银行的流水
+      // 全部删除掉」→ v5 里 6 笔李赛自转（建行 4 + 招行 2）已删，全库不再有
+      // 对方户名含「李赛」的流水。
       expect(
-        txns.where((t) => t.direction == 'expense' && t.counterparty == '李赛').length,
-        6,
+        txns.where((t) => (t.counterparty ?? '').contains('李赛')),
+        isEmpty,
       );
 
       // 年份笔数：2026 按 CSV 14 笔；2025 按 CSV 12 笔；2024/2023 各补 12 笔
@@ -187,11 +188,11 @@ void main() {
       );
       expect(_sum(realExpense), -81639);
 
-      // ── 2026 银行真实支出 482 笔（李赛 2027-01-02 给的近一年支出明细）──
-      // 506 行 -321,331.13 = 482 行 -144,900.74（本段）+ 张园园 14 笔 -175,614
-      // + 截图 10 笔 -816.39。
+      // ── 2026 银行真实支出 476 笔（李赛 2027-01-02 给的近一年支出明细）──
+      // 506 行 -321,331.13 = 去掉李赛自转 6 笔 -75,197 后的 500 行
+      // = 476 行 -69,703.74（本段）+ 张园园 14 笔 -175,614 + 截图 10 笔 -816.39。
       final stSeed = demoStatementTransactions;
-      expect(stSeed.length, 482);
+      expect(stSeed.length, 476);
       final stKeys = {
         for (final s in stSeed)
           '${demoOccurredAtMs(s.time)}|${s.amountMinor}|${s.counterparty}',
@@ -199,8 +200,8 @@ void main() {
       final stRows = txns.where(
         (t) => stKeys.contains('${t.occurredAt}|${t.amountMinor}|${t.counterparty}'),
       ).toList();
-      expect(stRows.length, 482);
-      expect(_sum(stRows), -14490074);
+      expect(stRows.length, 476);
+      expect(_sum(stRows), -6970374);
       expect(stRows.any((t) => t.counterparty == '张园园'), isFalse);
       // 还款 6 笔（支付宝还款 / 信贷待还款 / 抖音月付）：direction=repay
       final repays = txns.where((t) => t.direction == 'repay').toList();
@@ -208,19 +209,20 @@ void main() {
       expect(_sum(repays), -355485);
       expect(repays.every((t) => t.categoryId == demoCatRepay), isTrue);
       expect(repays.every((t) => t.type == '还款'), isTrue);
-      expect(stRows.where((t) => t.direction == 'expense').length, 476);
-      expect(_sum(stRows.where((t) => t.direction == 'expense')), -14134589);
-      // 对账：482 行 + 2026 张园园 14 笔 + 截图 10 笔 = 银行明细总额 321,331.13
+      expect(stRows.where((t) => t.direction == 'expense').length, 470);
+      expect(_sum(stRows.where((t) => t.direction == 'expense')), -6614889);
+      // 对账：476 行 + 2026 张园园 14 笔 + 截图 10 笔 = 删李赛后的银行明细 500 行 246,134.13
       expect(
         _sum(stRows) +
             _sum(transfers.where((t) => _year(t) == 2026)) +
             _sum(realExpense),
-        -32133113,
+        -24613413,
       );
-      // 李赛自转 6 笔、微信零钱充值 8 笔走系统分类 transfer，但 direction=expense
+      // 微信零钱充值 8 笔走系统分类 transfer，但 direction=expense
+      //（李赛 6 笔自转 v6 已删，14 → 8）
       expect(
         stRows.where((t) => t.categoryId == 'transfer').length,
-        14,
+        8,
       );
 
       // ── 不再有 v1 的场景：无娱乐分类、无电影/游戏字样 ──
@@ -349,7 +351,7 @@ void main() {
 
       // 种子标记已写入
       expect(await db.settingsDao.get(demoSeedSettingKey), demoSeedVersion);
-      expect(demoSeedVersion, '5');
+      expect(demoSeedVersion, '6');
 
       // 演示库预置编辑口令：只存盐 + 哈希，EditPinService 校验通过
       final svc = EditPinService(FmRepository(db));
@@ -383,7 +385,7 @@ void main() {
     test('仓储层可见：默认筛选取到全部演示流水，总资产 = 283.54', () async {
       final repo = FmRepository(db);
       final rows = await repo.transactions(const TxnFilter(limit: 100000));
-      expect(rows.length, 619);
+      expect(rows.length, 613);
       // 最新一笔：2027-01-02 15:00 国网湖北电力 -200.00（银行明细）
       expect(rows.first.amountMinor, -20000);
       expect(rows.first.direction, 'expense');
@@ -407,7 +409,7 @@ void main() {
     });
   });
 
-  test('v4 演示库（旧演示行 + 演示账户、旧余额 1,020.78）升级时换成 v5 数据', () async {
+  test('v5 演示库（旧演示行 + 演示账户、旧余额 1,020.78）升级时换成 v6 数据', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     const now = 1780000000000;
@@ -438,18 +440,19 @@ void main() {
         ),
       );
     }
-    await db.settingsDao.set(demoSeedSettingKey, '4', now);
+    await db.settingsDao.set(demoSeedSettingKey, '5', now);
 
     await seedDemoDataIfNeeded(db);
 
     final txns = await db.txnDao.allActive();
-    expect(txns.length, 619);
+    expect(txns.length, 613);
+    expect(txns.any((t) => t.counterparty == '李赛'), isFalse);
     expect(txns.any((t) => t.id.startsWith('demo-t')), isFalse,
         reason: '旧演示的 demo-tXXXX 编号应全部清掉');
     expect(txns.any((t) => t.counterparty == '午餐外卖'), isFalse);
     final acct = (await db.accountDao.listAll()).single;
     expect(acct.balanceMinor, 28354);
-    expect(await db.settingsDao.get(demoSeedSettingKey), '5');
+    expect(await db.settingsDao.get(demoSeedSettingKey), '6');
     // 旧库没有编辑口令 → 升级后预置
     expect(await EditPinService(FmRepository(db)).verify('1027'), isTrue);
   });
